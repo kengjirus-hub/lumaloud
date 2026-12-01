@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>เข้าสู่ระบบ | Broadcast QC Suite</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/favicon.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/phosphor/regular.css">
+  <link rel="stylesheet" href="vendor/phosphor/bold.css">
+  <script src="js/i18n-en.js"></script>
+  <script src="js/i18n.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/themes.css">
+</head>
+<body class="broadcast-theme auth-page">
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-grid"></div>
+
+  <div class="auth-ui header-user">
+    <button class="icon-btn lang-btn" id="btnLang" aria-label="เปลี่ยนภาษา (ไทย / English)" data-tip="เปลี่ยนภาษา ไทย ↔ English"><span id="langLabel">TH</span></button>
+    <div class="popover-wrap">
+      <button class="icon-btn" id="btnTheme" aria-label="เปลี่ยนธีม" aria-haspopup="true"><i class="ph-bold ph-palette"></i></button>
+      <div class="popover hidden theme-pop" id="themePopover" role="menu">
+        <h4><span>ธีม</span></h4>
+        <button class="theme-opt" role="menuitemradio" data-theme-opt="dark"><span class="sw sw-dark"></span>มืด (Default)</button>
+        <button class="theme-opt" role="menuitemradio" data-theme-opt="neon"><span class="sw sw-neon"></span>Sci-Fi นีออน</button>
+        <button class="theme-opt" role="menuitemradio" data-theme-opt="amber"><span class="sw sw-amber"></span>Terminal อำพัน</button>
+        <button class="theme-opt" role="menuitemradio" data-theme-opt="light"><span class="sw sw-light"></span>สว่าง</button>
+      </div>
+    </div>
+  </div>
+  <main class="auth-shell">
+    <section class="auth-brand">
+      <div class="brand-icon big has-logo"><img src="/img/app-icon.png" alt="QC Suite"></div>
+      <h1>BROADCAST <span class="gradient-text">QC SUITE</span></h1>
+      <p>ระบบตรวจคุณภาพไฟล์ออกอากาศ · EBU R128 · Baton Standard · Sync Error Shot</p>
+    </section>
+
+    <section class="auth-card glass-card">
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" data-pane="login" role="tab">เข้าสู่ระบบ</button>
+        <button class="auth-tab" data-pane="register" role="tab" id="tabRegister">สมัครสมาชิก</button>
+      </div>
+
+      <div id="authMsg" class="auth-msg hidden" role="status"></div>
+
+      <!-- LOGIN -->
+      <form id="paneLogin" class="auth-pane" autocomplete="on">
+        <label class="field"><span>อีเมล</span>
+          <input class="form-control" type="email" name="email" autocomplete="username" required></label>
+        <label class="field"><span>รหัสผ่าน</span>
+          <input class="form-control" type="password" name="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary btn-block" type="submit"><i class="ph-bold ph-sign-in"></i> เข้าสู่ระบบ</button>
+      </form>
+
+      <!-- REGISTER -->
+      <form id="paneRegister" class="auth-pane hidden" autocomplete="on">
+        <div id="firstUserNote" class="auth-note hidden"><i class="ph-bold ph-crown"></i>
+          <span>ยังไม่มีผู้ใช้ในระบบ — บัญชีแรกที่สมัครจะได้สิทธิ์ <b>Administrator</b></span></div>
+        <label class="field"><span>ชื่อที่แสดง</span>
+          <input class="form-control" name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
+        <label class="field"><span>อีเมล</span>
+          <input class="form-control" type="email" name="email" autocomplete="email" required></label>
+        <label class="field"><span>รหัสผ่าน <small id="pwRule" class="muted"></small></span>
+          <input class="form-control" type="password" name="password" autocomplete="new-password" required></label>
+        <label class="field"><span>ยืนยันรหัสผ่าน</span>
+          <input class="form-control" type="password" name="password2" autocomplete="new-password" required></label>
+        <p id="regPolicy" class="card-caption"></p>
+        <button class="btn btn-primary btn-block" type="submit"><i class="ph-bold ph-user-plus"></i> สมัครสมาชิก</button>
+      </form>
+
+      <div class="auth-sep"><span>หรือ</span></div>
+      <a id="btnGoogle" class="btn btn-google btn-block" href="/auth/google/login">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        <span>เข้าสู่ระบบด้วย Google</span>
+      </a>
+      <p id="googleOff" class="card-caption hidden" style="text-align:center;margin-top:8px">
+        Google Sign-In ยังไม่ได้เปิดใช้ — ผู้ดูแลระบบต้องตั้งค่า <code>QC_GOOGLE_CLIENT_ID</code> / <code>QC_GOOGLE_CLIENT_SECRET</code></p>
+      <a id="lnkDownload" class="btn btn-ghost btn-block hidden" href="/download" style="margin-top:14px">
+        <i class="ph-bold ph-download-simple"></i><span>ดาวน์โหลดแอป Standalone (ตรวจไฟล์บนเครื่องของคุณ)</span></a>
+    </section>
+  </main>
+
+  <script src="js/login.js"></script>
+</body>
+</html>

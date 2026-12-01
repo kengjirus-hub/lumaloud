@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Broadcast Media QC Suite | Real-time Native Engine</title>
+  <meta name="description" content="ระบบวิเคราะห์คุณภาพสัญญาณภาพและเสียงระดับมาตรฐาน Broadcast (EBU R128 / Native In-Memory QC)">
+  <!-- Google Fonts: Plus Jakarta Sans, Outfit, JetBrains Mono -->
+  <!-- Phosphor Icons -->
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/favicon.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/phosphor/regular.css">
+  <link rel="stylesheet" href="vendor/phosphor/bold.css">
+  <script src="js/i18n-en.js"></script>
+  <script src="js/i18n.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/analytics.css">
+</head>
+<body class="broadcast-theme">
+  <!-- Background Glow & Ambient Elements -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-grid"></div>
+
+  <div class="app-layout">
+    <!-- Top Navigation Header -->
+    <header class="top-header glass-card">
+      <div class="brand-group">
+        <div class="brand-icon has-logo">
+          <img src="/img/app-icon.png" alt="QC Suite">
+          <span class="pulse-indicator"></span>
+        </div>
+        <div class="brand-text">
+          <h1>BROADCAST <span class="gradient-text">QC SUITE</span></h1>
+          <span class="subtitle">Media Integrity & Compliance Analyzer v2.4</span>
+        </div>
+      </div>
+
+      <!-- Quick Status Pills -->
+      <div class="header-center">
+        <div class="status-pill" id="globalEngineStatus">
+          <span class="status-dot idle"></span>
+          <span class="status-label">ENGINE IDLE</span>
+        </div>
+        <div class="file-pill" id="activeFilePill">
+          <i class="ph ph-film-strip"></i>
+          <span id="activeFileName">ยังไม่ได้เลือกไฟล์</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="monitoring" title="Monitoring – ตรวจและดูผล" aria-label="Monitoring – ตรวจและดูผล">
+          <i class="ph-bold ph-chart-line-up"></i>
+          <span class="tab-label">Monitoring</span>
+          <span class="tab-badge warn-badge" id="pendingBadge" style="display:none" title="งาน Failed ที่ยังไม่แก้">0</span>
+        </button>
+        <button class="nav-tab" data-tab="analytics" title="Analytics – สถิติการตรวจ" aria-label="Analytics – สถิติการตรวจ">
+          <i class="ph-bold ph-chart-bar"></i>
+          <span class="tab-label">Analytics</span>
+        </button>
+        <button class="nav-tab" data-tab="settings" title="Settings – เกณฑ์ QC" aria-label="Settings – เกณฑ์ QC">
+          <i class="ph-bold ph-sliders"></i>
+          <span class="tab-label">Settings</span>
+        </button>
+        <button class="nav-tab" data-tab="logging" title="Logs & History – บันทึกและรายงาน" aria-label="Logs & History – บันทึกและรายงาน">
+          <i class="ph-bold ph-terminal-window"></i>
+          <span class="tab-label">Logs &amp; History</span>
+        </button>
+        <button class="nav-tab" data-tab="admin" data-perm="users.manage" title="Users – ผู้ใช้ กลุ่ม สิทธิ์" aria-label="Users – ผู้ใช้ กลุ่ม สิทธิ์">
+          <i class="ph-bold ph-users-three"></i>
+          <span class="tab-label">Users</span>
+          <span class="tab-badge warn-badge" id="usersPendingBadge" style="display:none">0</span>
+        </button>
+      </nav>
+
+      <!-- User area: alerts + account menu -->
+      <div class="header-user">
+        <button class="icon-btn lang-btn" id="btnLang" aria-label="เปลี่ยนภาษา (ไทย / English)" data-tip="เปลี่ยนภาษา ไทย ↔ English"><span id="langLabel">TH</span></button>
+        <div class="popover-wrap">
+          <button class="icon-btn" id="btnTheme" aria-label="เปลี่ยนธีม" aria-haspopup="true" data-tip="เปลี่ยนธีม"><i class="ph-bold ph-palette"></i></button>
+          <div class="popover hidden theme-pop" id="themePopover" role="menu">
+            <h4><span>ธีม</span></h4>
+            <button class="theme-opt" role="menuitemradio" data-theme-opt="dark"><span class="sw sw-dark"></span>มืด (Default)</button>
+            <button class="theme-opt" role="menuitemradio" data-theme-opt="neon"><span class="sw sw-neon"></span>Sci-Fi นีออน</button>
+            <button class="theme-opt" role="menuitemradio" data-theme-opt="amber"><span class="sw sw-amber"></span>Terminal อำพัน</button>
+            <button class="theme-opt" role="menuitemradio" data-theme-opt="light"><span class="sw sw-light"></span>สว่าง</button>
+          </div>
+        </div>
+        <div class="popover-wrap">
+          <button class="icon-btn" id="btnAlerts" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">
+            <i class="ph-bold ph-bell"></i><span class="dot-count hidden" id="alertCount">0</span>
+          </button>
+          <div class="popover hidden" id="alertPopover">
+            <h4><span>การแจ้งเตือน</span><button class="btn btn-ghost btn-tiny" id="btnReadAll">อ่านทั้งหมด</button></h4>
+            <div id="alertList"><div class="empty-list-state"><i class="ph ph-bell-slash"></i><span>ยังไม่มีการแจ้งเตือน</span></div></div>
+          </div>
+        </div>
+        <div class="popover-wrap">
+          <button class="user-chip" id="btnUser" aria-label="บัญชีผู้ใช้">
+            <span class="avatar" id="userAvatar">?</span>
+            <span class="u-meta"><span class="u-name" id="userName">-</span><span class="u-role" id="userRole">-</span></span>
+            <i class="ph ph-caret-down"></i>
+          </button>
+          <div class="popover hidden" id="userPopover" style="width:280px">
+            <div class="menu-head"><div class="n" id="menuName">-</div><div class="e" id="menuEmail">-</div><div class="chips" id="menuGroups"></div></div>
+            <a class="menu-item hidden" id="lnkDownloadStandalone" href="/download" target="_blank" rel="noopener"><i class="ph-bold ph-download-simple"></i> ดาวน์โหลดแอป Standalone</a>
+            <button class="menu-item" id="btnChangePw"><i class="ph-bold ph-key"></i> เปลี่ยนรหัสผ่าน</button>
+            <button class="menu-item danger" id="btnLogout"><i class="ph-bold ph-sign-out"></i> ออกจากระบบ</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Content Workspace -->
+    <main class="main-content">
+
+      <!-- ======================================================== -->
+      <!-- TAB 1: MONITORING — ศูนย์กลาง: โหมด Manual/Auto + รายการตรวจ + รายละเอียด + แยกไฟล์ -->
+      <!-- ======================================================== -->
+      <section id="tab-monitoring" class="tab-pane active">
+        <!-- Control bar: Manual / Auto (Loop) -->
+        <div class="glass-card mon-control" id="monControl">
+          <div class="mon-mode" id="modeGroup">
+            <span class="mon-label">โหมดตรวจไฟล์</span>
+            <div class="mode-switch" role="radiogroup" aria-label="โหมดตรวจไฟล์">
+              <button class="mode-opt active" id="modeManual" role="radio" aria-checked="true" data-mode="manual">
+                <i class="ph-bold ph-hand-pointing"></i> Manual</button>
+              <button class="mode-opt" id="modeAuto" role="radio" aria-checked="false" data-mode="auto">
+                <i class="ph-bold ph-repeat"></i> Auto</button>
+            </div>
+            <span class="mon-caption" id="modeCaption">เลือกไฟล์จาก Input เองแล้วสั่งตรวจ</span>
+            <span class="mon-caption scan-hint hidden" id="loopScanHint" role="status"></span>
+          </div>
+          <div class="mon-stats" id="loopStats" aria-live="polite">
+            <span class="mon-stat"><span class="status-dot" id="loopDot"></span><b id="loopRunning">STOPPED</b></span>
+            <span class="mon-stat" title="ไฟล์ที่ Loop ประมวลผลแล้ว"><i class="ph-bold ph-files"></i> <b id="loopProcessedCount">0</b> ไฟล์</span>
+            <span class="mon-stat ok" title="ผ่าน"><i class="ph-bold ph-check-circle"></i> <b id="loopPassedCount">0</b></span>
+            <span class="mon-stat bad" title="ไม่ผ่าน"><i class="ph-bold ph-x-circle"></i> <b id="loopFailedCount">0</b></span>
+            <span class="mon-stat" title="ไฟล์ใหม่ที่รอเข้าคิว"><i class="ph-bold ph-hourglass"></i> รอ <b id="loopQueueSize">0</b></span>
+            <span class="mon-stat file" id="loopCurrentFile" title="ไฟล์ที่ Loop กำลังส่งตรวจ"></span>
+          </div>
+          <div class="mon-actions">
+            <button id="btnOpenPicker" class="btn btn-primary glow-btn" data-perm="qc.run"><i class="ph-bold ph-plus-circle"></i> เลือกไฟล์ตรวจ</button>
+            <button id="uploadBadge" class="btn btn-ghost btn-tiny upload-badge hidden" type="button" data-tip="ความคืบหน้าการอัปโหลด — คลิกเพื่อดูรายละเอียด">
+              <i class="ph-bold ph-cloud-arrow-up"></i> <span id="uploadBadgeText"></span><i class="ub-bar" id="uploadBadgeBar"></i></button>
+            <button id="btnLoopPause" class="btn btn-ghost btn-tiny hidden" data-perm="loop.control"><i class="ph-bold ph-pause"></i> พัก</button>
+            <button id="btnLoopResume" class="btn btn-ghost btn-tiny hidden" data-perm="loop.control"><i class="ph-bold ph-play"></i> ทำต่อ</button>
+            <label class="inline-field" title="จำนวนไฟล์ที่ตรวจพร้อมกัน" data-perm="settings.advanced">
+              <span>พร้อมกัน</span><select id="selWorkers" class="form-control compact"></select>
+            </label>
+            <button id="btnCancelQueue" class="btn btn-danger btn-tiny hidden" data-perm="qc.run"><i class="ph-bold ph-stop"></i> หยุดทั้งหมด</button>
+          </div>
+        </div>
+
+        <div class="mon-layout">
+          <!-- Feed: งานที่กำลังทำ / ทำเสร็จแล้ว -->
+          <aside class="glass-card mon-feed">
+            <div class="card-header-between">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-list-checks accent-icon"></i>
+                <div>
+                  <h3>รายการตรวจ <span class="badge-tag" id="queueSummaryTag">0</span></h3>
+                  <p class="card-caption" id="queueSubtitle">ยังไม่มีงาน</p>
+                </div>
+              </div>
+              <button id="btnClearJobs" class="btn btn-ghost btn-tiny" data-perm="qc.run" title="ล้างงานที่เสร็จแล้วออกจากคิว (รายงานยังอยู่)"><i class="ph-bold ph-broom"></i></button>
+            </div>
+            <div class="feed-filter">
+              <input id="feedFilter" class="form-control compact grow" type="search" placeholder="ค้นหาชื่อไฟล์..." aria-label="ค้นหาในรายการตรวจ">
+              <select id="feedStatus" class="form-control compact" aria-label="กรองสถานะ">
+                <option value="all">ทั้งหมด</option>
+                <option value="active">กำลังทำ / รอคิว</option>
+                <option value="bad">Failed (ยังไม่แก้)</option>
+                <option value="ok">Success</option>
+                <option value="old">รอบเก่า (ตรวจใหม่แล้ว)</option>
+              </select>
+            </div>
+            <div class="feed-filter feed-filter-2">
+              <div class="feed-dates" role="group" aria-label="กรองตามวันเวลา">
+                <input id="feedFrom" class="form-control compact" type="datetime-local" aria-label="ตั้งแต่วันเวลา" title="ตั้งแต่">
+                <span class="dim">–</span>
+                <input id="feedTo" class="form-control compact" type="datetime-local" aria-label="ถึงวันเวลา" title="ถึง">
+                <button id="feedDateClear" class="btn btn-ghost btn-tiny hidden" type="button" title="ล้างช่วงวันเวลา" aria-label="ล้างช่วงวันเวลา"><i class="ph-bold ph-x"></i></button>
+              </div>
+              <label class="switch-wrap viewer-hide" title="เปิด = แสดงเฉพาะงานที่คุณสั่งตรวจ / อัปโหลดแล้วตรวจ · ปิด = ทุกคน">
+                <input id="feedMine" type="checkbox" role="switch" aria-label="แสดงเฉพาะงานของฉัน">
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <span class="switch-label">เฉพาะของฉัน</span>
+              </label>
+            </div>
+            <div class="feed-quick" role="group" aria-label="ช่วงเวลาด่วน">
+              <button type="button" class="chip-btn" data-range="today">วันนี้</button>
+              <button type="button" class="chip-btn" data-range="24h">24 ชม.</button>
+              <button type="button" class="chip-btn" data-range="7d">7 วัน</button>
+              <button type="button" class="chip-btn" data-range="30d">30 วัน</button>
+            </div>
+            <div class="feed-list" id="jobList" role="listbox" aria-label="รายการตรวจ">
+              <div class="empty-list-state"><i class="ph ph-spinner"></i><span>กำลังโหลด...</span></div>
+            </div>
+          </aside>
+
+          <!-- Detail -->
+          <div class="mon-detail" id="monDetail">
+            <div class="glass-card detail-empty" id="detailEmpty">
+              <i class="ph ph-cursor-click"></i>
+              <p>เลือกรายการทางซ้ายเพื่อดูผลตรวจ — ชื่อไฟล์ สิ่งที่พบ และคลิป Error Shot</p>
+            </div>
+            <div id="detailBody" class="detail-body hidden">
+              <!-- 1) ชื่อไฟล์ + ผลตรวจ + สิ่งที่พบ (อ่านง่าย) -->
+              <div class="glass-card detail-head" id="verdictSummaryCard">
+                <div class="dh-top">
+                  <div class="dh-title">
+                    <h2 id="detailTitle">—</h2>
+                    <div class="dh-facts" id="detailFacts"></div>
+                  </div>
+                  <div class="verdict-badge" id="qcVerdictBadge">
+                    <span class="verdict-icon"><i class="ph-bold ph-shield-check"></i></span>
+                    <span class="verdict-text">STANDBY</span>
+                  </div>
+                </div>
+                <p class="dh-headline" id="verdictHeadline">พร้อมทำการวิเคราะห์</p>
+                <div class="issues hidden" id="issuesBox">
+                  <div class="issues-head"><i class="ph-bold ph-list-bullets"></i> สิ่งที่พบ <span class="badge-tag" id="issuesCount">0</span></div>
+                  <ul class="issue-list" id="issuesList"></ul>
+                </div>
+                <details class="dh-checks" id="checksBox">
+                  <summary>ผลตรวจทุกหัวข้อ</summary>
+                  <div id="verdictDetail">ติ๊กเลือกไฟล์ในรายการ (เลือกได้หลายไฟล์) แล้วกด "เริ่มตรวจ"</div>
+                </details>
+              </div>
+
+            <!-- Task bar: สถานะไฟล์ + Update (ตรวจใหม่) / Force (Admin) สำหรับงาน Failed -->
+            <div class="glass-card decision-bar hidden" id="decisionBar">
+                <div class="decision-info">
+                  <i class="ph-bold ph-flag-banner accent-icon"></i>
+                  <div class="decision-text">
+                    <strong id="decisionFile">—</strong>
+                    <span id="decisionState" class="card-caption">—</span>
+                  </div>
+                </div>
+                <div class="decision-actions">
+                  <button id="btnUpdate" class="btn btn-approve hidden" title="แก้ไฟล์แล้ว — ตรวจไฟล์นี้ใหม่ทันที"><i class="ph-bold ph-arrows-clockwise"></i><span>Update — ตรวจใหม่</span></button>
+                  <button id="btnForce" class="btn btn-eject hidden" title="ส่งเข้า passed โดยไม่ตรวจใหม่ (Administrator)"><i class="ph-bold ph-lightning"></i><span>Force → Passed</span></button>
+                </div>
+              </div>
+
+            <!-- Sync Error Shots -->
+            <div class="glass-card shots-card" id="shotsCard">
+              <div class="card-header-between wrap">
+                <div class="title-with-icon">
+                  <i class="ph-bold ph-film-reel accent-icon"></i>
+                  <div>
+                    <h3>Sync Error Shots <span class="badge-tag" id="shotsCountTag">0 คลิป</span></h3>
+                    <p class="card-caption">คลิปภาพ+เสียง (ตรงกัน) รอบจุดที่ตรวจพบปัญหา — ปรับช่วงก่อน/หลังแล้วกดตัดใหม่ได้</p>
+                  </div>
+                </div>
+                <div class="shot-range">
+                  <div class="seg-toggle shot-mode" id="shotMode" role="radiogroup" aria-label="มุมมองคลิป">
+                    <button type="button" class="seg active" data-mode="clips" role="radio" aria-checked="true" title="เล่นทีละคลิป Error Shot">Error Shot</button>
+                    <button type="button" class="seg" data-mode="full" role="radio" aria-checked="false" title="Preview ทั้งไฟล์ — Error Shot เป็นจุดกระโดด">ทั้งไฟล์</button>
+                  </div>
+                  <label class="inline-field" title="วินาทีก่อนจุดที่พบปัญหา">
+                    <span>ก่อน</span>
+                    <input type="number" id="shotPre" class="form-control compact num" min="0" max="60" step="0.5" value="2">
+                    <span>s</span>
+                  </label>
+                  <label class="inline-field" title="วินาทีหลังจุดที่พบปัญหา">
+                    <span>หลัง</span>
+                    <input type="number" id="shotPost" class="form-control compact num" min="0" max="60" step="0.5" value="2">
+                    <span>s</span>
+                  </label>
+                  <button id="btnRecutShots" class="btn btn-ghost btn-tiny" disabled><i class="ph-bold ph-scissors"></i> ตัดใหม่</button>
+                </div>
+              </div>
+              <div class="shots-layout">
+                <div class="shot-player">
+                  <div class="shot-video-wrap">
+                    <video id="shotVideo" controls playsinline preload="metadata"></video>
+                    <div class="shot-video-empty" id="shotEmpty"><i class="ph ph-film-slate"></i><span>ยังไม่มีคลิป</span></div>
+                    <div class="pv-overlay hidden" id="shotOverlay"><i class="ph ph-spinner ph-spin"></i><span>กำลังเตรียม Preview…</span><div class="sa-progress"><span></span></div></div>
+                  </div>
+                  <div class="pv-timeline hidden" id="shotTimeline" title="คลิกเพื่อไปที่เวลานั้น"><div class="pv-head" id="shotHead"></div></div>
+                  <div class="sa-listen hidden" id="shotListen"><span class="dim small"><i class="ph-bold ph-headphones"></i> เสียงที่ฟัง</span>
+                    <div class="sa-chips" id="shotAudio"></div></div>
+                  <div class="shot-player-meta" id="shotMeta">เลือกคลิปจากรายการ</div>
+                </div>
+                <div class="shot-list" id="shotList">
+                  <div class="empty-list-state"><i class="ph ph-film-slate"></i><span>ยังไม่มี Error Shot (สร้างอัตโนมัติเมื่อตรวจพบปัญหา)</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Real-time Signal Monitoring: Loudness Graph & Video Luma -->
+            <div class="monitoring-grid">
+              <!-- Audio Loudness Graph (LUFS) -->
+              <div class="glass-card audio-monitor-card">
+                <div class="card-header-between wrap">
+                  <div class="title-with-icon">
+                    <i class="ph-bold ph-chart-line accent-icon"></i>
+                    <div>
+                      <h3>Audio Loudness (LUFS)</h3>
+                      <p class="card-caption" id="loudCaption">EBU R128 · Short-term 3s / Momentary 400ms</p>
+                    </div>
+                  </div>
+                  <div class="seg-toggle" role="tablist" aria-label="Loudness series">
+                    <button class="seg active" data-series="s">Short-term</button>
+                    <button class="seg" data-series="m">Momentary</button>
+                  </div>
+                </div>
+
+                <div class="loud-graph-wrap" id="loudGraphWrap">
+                  <canvas id="loudCanvas" aria-label="กราฟความดังเสียงแต่ละ Track"></canvas>
+                  <div class="loud-tooltip hidden" id="loudTooltip"></div>
+                  <div class="empty-placeholder" id="loudEmpty">
+                    <i class="ph ph-chart-line"></i>
+                    <p>กราฟความดัง (LUFS) จะแสดงเมื่อเริ่มตรวจหรือเลือกไฟล์ที่มีผลแล้ว</p>
+                  </div>
+                </div>
+
+                <div class="track-chips" id="trackChips"></div>
+                <div class="graph-legend">
+                  <span><i class="box" style="background:rgba(16,185,129,.35)"></i>ช่วงเป้า ±LU</span>
+                  <span><i class="sw" style="border-color:rgba(16,185,129,.9)"></i>เป้า Integrated</span>
+                  <span><i class="sw" style="border-color:rgba(244,63,94,.8)"></i>เกณฑ์ดังเกิน</span>
+                  <span><i class="box" style="background:rgba(244,63,94,.35)"></i>จอดำ</span>
+                  <span><i class="box" style="background:rgba(251,191,36,.5)"></i>True Peak เกิน</span>
+                  <span style="color:var(--text-dim)">คลิกกราฟเพื่อดูคลิป</span>
+                </div>
+              </div>
+
+              <!-- Video Luma & Frame Status -->
+              <div class="glass-card video-monitor-card">
+                <div class="card-header-between">
+                  <div class="title-with-icon">
+                    <i class="ph-bold ph-eye accent-icon"></i>
+                    <h3>Video Signal & Luma Integrity</h3>
+                  </div>
+                  <span class="badge-tag secondary" id="blackCountBadge">จอดำ: 0 ช่วง</span>
+                </div>
+
+                <div class="video-signal-stats viewer-hide">
+                  <div class="signal-mini-card">
+                    <span class="lbl">LUMA BLACK THRESHOLD</span>
+                    <span class="val mono" id="dispLumaThresh">45.0 Y</span>
+                  </div>
+                  <div class="signal-mini-card">
+                    <span class="lbl">MIN BLACK PIXEL RATIO</span>
+                    <span class="val mono" id="dispBlackRatio">90 %</span>
+                  </div>
+                  <div class="signal-mini-card">
+                    <span class="lbl">MIN BLACK DURATION</span>
+                    <span class="val mono" id="dispMinBlack">0.04 s</span>
+                  </div>
+                  <div class="signal-mini-card">
+                    <span class="lbl">INSTANT LUMA Y-AVG</span>
+                    <span class="val mono highlight" id="dispInstantY">--</span>
+                  </div>
+                </div>
+
+                <!-- Black Frame Periods Timeline List -->
+                <div class="incidents-panel">
+                  <h4 class="sub-title"><i class="ph-bold ph-warning-circle"></i> รายการจุดจอดำที่ตรวจพบ (Black Periods)</h4>
+                  <div class="incidents-scroll" id="blackPeriodsList">
+                    <div class="empty-list-state">
+                      <i class="ph ph-check-circle"></i>
+                      <span>ยังไม่มีการตรวจพบจอดำ หรือยังไม่ได้รันการวิเคราะห์</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+              <!-- รายละเอียดทางเทคนิค — ซ่อนสำหรับผู้มีสิทธิ์ดูอย่างเดียว (viewer) -->
+              <h4 class="detail-section-title viewer-hide"><i class="ph-bold ph-sliders-horizontal"></i> รายละเอียดทางเทคนิค</h4>
+
+            <!-- Audio Volume Alerts & Silence Table -->
+            <div class="glass-card viewer-hide full-table-card">
+              <div class="card-header-between">
+                <div class="title-with-icon">
+                  <i class="ph-bold ph-sound-waves accent-icon"></i>
+                  <h3>Audio Incident Log (Loudness / True Peak / Silence)</h3>
+                </div>
+                <span class="badge-tag info" id="audioIncidentCountBadge">0 รายการ</span>
+              </div>
+
+              <div class="table-responsive">
+                <table class="broadcast-table" id="audioIncidentsTable">
+                  <thead>
+                    <tr>
+                      <th>Track</th>
+                      <th>Incident Type</th>
+                      <th>Timecode Start</th>
+                      <th>Timecode End</th>
+                      <th>Duration</th>
+                      <th>Level</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="audioIncidentsTbody">
+                    <tr>
+                      <td colspan="7" class="text-center empty-table-text">ยังไม่มีข้อมูลสัญญาณเสียง</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+              <!-- Metadata Pre-check result -->
+              <div class="glass-card viewer-hide meta-check-card hidden" id="metaCheckCard">
+                <div class="card-header-between">
+                  <div class="title-with-icon"><i class="ph-bold ph-list-magnifying-glass accent-icon"></i><h3>Metadata Check</h3></div>
+                  <span class="verdict-chip idle" id="metaCheckChip">—</span>
+                </div>
+                <div id="metaCheckBody" class="meta-check-body"></div>
+              </div>
+
+            <!-- Standard & ค่าที่ใช้ตรวจ (อ่านอย่างเดียว) -->
+              <div class="glass-card viewer-hide std-card" id="stdCard">
+                <div class="card-header-between wrap">
+                  <div class="title-with-icon"><i class="ph-bold ph-ruler accent-icon"></i>
+                    <h3 data-tip="เกณฑ์ที่ใช้ตัดสินไฟล์นี้จริง (จาก settings_used ในรายงาน) เทียบกับค่าที่วัดได้ — แก้ไม่ได้จากหน้านี้">Standard &amp; ค่าที่ใช้ตรวจ</h3></div>
+                  <span class="badge-tag" id="stdPreset" data-tip="ชุดเกณฑ์ที่ตรงกับค่าที่ใช้ตรวจ — Custom = ปรับเองไม่ตรง Preset ใด">—</span>
+                </div>
+                <div class="table-responsive"><table class="broadcast-table std-table">
+                  <thead><tr><th>การวัด</th><th>หน้าต่างเวลา</th><th>วัดได้</th><th>เกณฑ์</th><th>ผล</th></tr></thead>
+                  <tbody id="stdTbody"></tbody></table></div>
+                <details class="unit-legend">
+                  <summary><i class="ph-bold ph-question"></i> หน่วยที่ใช้ — ทำไมมีทั้ง LUFS, dBTP และ dBFS</summary>
+                  <p class="dim">แต่ละหน่วยวัดคนละอย่าง จึงเทียบตัวเลขข้ามหน่วยกันตรงๆ ไม่ได้ (เช่น -23 LUFS กับ -1 dBTP ไม่ได้แปลว่าห่างกัน 22 dB) · ค่าตัดสินหลักมี 2 ตัว: <b>Integrated (LUFS)</b> = ดังพอดีไหม และ <b>True Peak (dBTP)</b> = ยอดคลื่นเกินไหม</p>
+                  <table class="broadcast-table unit-table">
+                    <thead><tr><th>หน่วย</th><th>วัดอะไร</th><th>ใช้กับ</th></tr></thead>
+                    <tbody>
+                      <tr><td class="mono"><b>LUFS</b></td><td>ความดังที่หูรับรู้ (ถ่วงน้ำหนักตามการได้ยิน, EBU R128)</td><td>Integrated · Short-term · Momentary · เสียงเงียบ</td></tr>
+                      <tr><td class="mono"><b>LU</b></td><td>ระยะห่างของความดัง (1 LU = 1 dB) ไม่ใช่ระดับ</td><td>Tolerance ± · LRA</td></tr>
+                      <tr><td class="mono"><b>dBTP</b></td><td>ยอดคลื่นจริงหลัง oversample 4× — อ่านได้สูงกว่าหรือเท่ากับ dBFS เสมอ</td><td>True Peak</td></tr>
+                      <tr><td class="mono"><b>dBFS</b></td><td>ค่า sample ดิบเทียบเพดานดิจิทัล (0 = เต็มสเกล, -120 = ทุก sample เป็น 0)</td><td>Mono Sum · peak ของ channel ที่เงียบ</td></tr>
+                      <tr><td class="mono"><b>corr</b></td><td>ความสัมพันธ์ของเฟส -1 … +1 (ไม่มีหน่วย)</td><td>Phase / Polarity</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="dim">เอาเมาส์ชี้ที่หน่วยตรงไหนก็ได้บนหน้านี้เพื่อดูคำอธิบาย</p>
+                </details>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- แยกไฟล์: ปลายทาง passed / failed + ประวัติ -->
+        <div class="output-grid viewer-hide">
+          <div class="glass-card">
+            <div class="card-header-between">
+              <div class="title-with-icon"><i class="ph-bold ph-folders accent-icon"></i><h3>ปลายทางการเก็บไฟล์</h3></div>
+              <button id="btnSaveDispo" class="btn btn-primary btn-tiny"><i class="ph-bold ph-floppy-disk"></i> บันทึก</button>
+            </div>
+            <div class="field-stack">
+              <label class="field"><span>โฟลเดอร์ไฟล์ที่ผ่าน (Passed)</span>
+                <span class="path-field"><input id="inputPassedDir" class="form-control" type="text" placeholder="passed หรือ /path/ทั้งหมด"><button type="button" class="btn btn-ghost btn-tiny" data-browse="inputPassedDir"><i class="ph-bold ph-folder-open"></i> Browse</button></span></label>
+              <label class="field"><span>โฟลเดอร์ไฟล์ Error (Failed)</span>
+                <span class="path-field"><input id="inputFailedDir" class="form-control" type="text" placeholder="failed หรือ /path/ทั้งหมด"><button type="button" class="btn btn-ghost btn-tiny" data-browse="inputFailedDir"><i class="ph-bold ph-folder-open"></i> Browse</button></span></label>
+              <label class="field"><span>รูปแบบการเก็บ</span>
+                <select id="inputTransferMode" class="form-control">
+                  <option value="move">ย้ายไฟล์ (Move)</option>
+                  <option value="copy">คัดลอก (Copy — เก็บต้นฉบับไว้)</option>
+                </select></label>
+              <label class="toggle-wrap"><input type="checkbox" id="chkAutoSort" checked><span>เปิดใช้การแยกไฟล์อัตโนมัติหลัง QC</span></label>
+            </div>
+          </div>
+
+          <div class="glass-card">
+            <div class="card-header-between">
+              <div class="title-with-icon"><i class="ph-bold ph-clock-counter-clockwise accent-icon"></i><h3>ประวัติการแยกไฟล์</h3></div>
+            </div>
+            <div class="reports-scroll-list" id="dispoHistory">
+              <div class="empty-list-state"><i class="ph ph-folder-dashed"></i><span>ยังไม่มีประวัติ</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ======================================================== -->
+      <!-- TAB: ANALYTICS (สถิติการตรวจ / Traffic / ความเร็ว) -->
+      <!-- ======================================================== -->
+      <section id="tab-analytics" class="tab-pane">
+        <div class="an-shell">
+          <!-- command bar -->
+          <header class="hud an-head">
+            <div class="an-title">
+              <span class="an-logo" aria-hidden="true"><i class="ph-bold ph-chart-polar"></i></span>
+              <div>
+                <h2>QC ANALYTICS <span class="an-slash">//</span> <span class="an-sub">MISSION CONTROL</span></h2>
+                <p class="an-meta"><span class="an-live" id="anLive"><i></i>LIVE</span> <span id="anSubtitle">—</span> <span class="an-clock mono" id="anClock">--:--:--</span></p>
+              </div>
+            </div>
+            <div class="an-controls">
+              <div class="an-range" role="radiogroup" aria-label="ช่วงเวลา" id="anRange">
+                <button data-days="1" role="radio">24H</button><button data-days="7" role="radio">7D</button>
+                <button data-days="30" role="radio" class="active">30D</button><button data-days="90" role="radio">90D</button>
+                <button data-days="365" role="radio">1Y</button>
+              </div>
+              <select id="anDays" class="visually-hidden" aria-hidden="true" tabindex="-1">
+                <option value="1">1</option><option value="7">7</option><option value="30" selected>30</option><option value="90">90</option><option value="365">365</option></select>
+              <button id="btnAnRefresh" class="an-btn" aria-label="รีเฟรช" data-tip="รีเฟรชข้อมูล (อัปเดตเองทุก 30 วินาที)"><i class="ph-bold ph-arrows-clockwise"></i></button>
+            </div>
+          </header>
+
+          <!-- row 1: core gauge + KPI matrix -->
+          <div class="an-row an-row-1">
+            <div class="hud an-core">
+              <div class="hud-label">CORE · SUCCESS RATE</div>
+              <div class="an-gauge" id="anGauge" role="img" aria-label="อัตราผ่าน"></div>
+              <div class="an-core-legend" id="anCoreLegend"></div>
+            </div>
+            <div class="an-kpis" id="anKpis"></div>
+          </div>
+
+          <!-- row 2: traffic -->
+          <div class="an-row an-row-2">
+            <div class="hud an-panel">
+              <div class="hud-label" data-tip="จำนวนการตรวจแยกตามชั่วโมงของวัน (เวลาที่รายงานถูกสร้าง) — ใช้ดูช่วงที่งานเข้าหนาแน่น">TRAFFIC · 24H CYCLE</div>
+              <div class="an-radial" id="anByHour"></div>
+            </div>
+            <div class="hud an-panel">
+              <div class="hud-label" data-tip="จำนวนการตรวจต่อวัน · เขียว = Success · แดง = Failed / Error">TRAFFIC · TIMELINE</div>
+              <div class="an-timeline" id="anByDay"></div>
+            </div>
+          </div>
+
+          <!-- row 3: performance -->
+          <div class="hud an-panel">
+            <div class="hud-label" data-tip="คำนวณจากรายงานที่มีสถิติเวลา (ตรวจด้วยเวอร์ชันนี้ขึ้นไป) — เวลา = ตั้งแต่เริ่มประมวลผลจนบันทึกรายงาน">PERFORMANCE · THROUGHPUT</div>
+            <div class="an-perf-wrap">
+              <div class="an-arcs" id="anArcs"></div>
+              <div class="an-perf" id="anPerf"></div>
+            </div>
+          </div>
+
+          <!-- row 4: issues + submitters -->
+          <div class="an-row an-row-2b">
+            <div class="hud an-panel">
+              <div class="hud-label" data-tip="จำนวนการตรวจที่พบปัญหาแต่ละประเภท (1 ไฟล์อาจมีหลายปัญหา)">ANOMALY · SIGNATURES</div>
+              <div id="anIssues" class="an-bars"></div>
+            </div>
+            <div class="hud an-panel">
+              <div class="hud-label" data-tip="ผู้สั่งตรวจ 10 อันดับแรก · Loop (…) = โหมด Auto ที่ผู้นั้นเปิด">OPERATORS · LOAD</div>
+              <div id="anSubmitters" class="an-bars"></div>
+            </div>
+          </div>
+
+          <!-- row 5: event log -->
+          <div class="hud an-panel">
+            <div class="hud-label">EVENT LOG · LATEST FAILURES</div>
+            <div id="anRecent" class="an-log"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- TAB 3: SETTINGS (การตั้งค่าเกณฑ์มาตรฐาน QC) -->
+      <!-- ======================================================== -->
+      <section id="tab-settings" class="tab-pane">
+        <!-- แถบหมวด (แท็บย่อย) + ปุ่มบันทึกค่ากลาง — กลุ่มค่ากลางถูกวางในแต่ละหมวดตาม group.section (parameters.py) -->
+        <div class="set-toolbar">
+          <nav class="set-nav" id="setNav" role="tablist" aria-label="หมวดการตั้งค่า">
+            <button type="button" role="tab" data-sec="personal"><i class="ph-bold ph-user-gear"></i><span>ค่าส่วนตัว</span></button>
+            <button type="button" role="tab" data-sec="qc"><i class="ph-bold ph-ruler"></i><span>เกณฑ์ตรวจ QC</span></button>
+            <button type="button" role="tab" data-sec="files"><i class="ph-bold ph-film-slate"></i><span>Error Shot / ไฟล์</span></button>
+            <button type="button" role="tab" data-sec="system"><i class="ph-bold ph-cpu"></i><span>ระบบ</span></button>
+          </nav>
+          <div class="set-toolbar-actions settings-form-card" id="setGlobalActions" data-perm="settings.view">
+            <span class="scope-tag global" data-tip="ค่าในหมวดนี้เป็นค่ากลาง มีผลกับผู้ใช้ทุกคน — ปุ่มบันทึกจะบันทึกค่ากลางทุกหมวดพร้อมกัน">มีผลกับทุกคน</span>
+            <button id="btnSaveSettings" class="btn btn-primary btn-tiny">
+              <i class="ph-bold ph-floppy-disk"></i>
+              <span>บันทึกค่ากลาง</span>
+            </button>
+          </div>
+        </div>
+        <div class="set-notes" id="setNotes">
+          <div id="settingsLockNote" class="lock-note hidden"><i class="ph-bold ph-lock"></i>
+            <span>คุณดูค่ากลางได้อย่างเดียว — ต้องมีสิทธิ์ “ปรับเกณฑ์ QC พื้นฐาน” จึงจะบันทึกได้ (ค่าส่วนตัวปรับได้เสมอ)</span></div>
+          <div id="settingsAdvNote" class="lock-note hidden"><i class="ph-bold ph-shield-check"></i>
+            <span>ค่าขั้นสูง (ช่องสีส้ม) และ “ค่าเริ่มต้นของค่าส่วนตัว” แสดงเฉพาะ Administrator</span></div>
+        </div>
+        <div class="settings-layout">
+          <!-- ===== หมวด: ค่าส่วนตัว ===== -->
+          <div class="set-pane" data-sec="personal" role="tabpanel">
+          <!-- ค่าส่วนตัว: ทุกคนปรับได้ มีผลเฉพาะบัญชีตัวเอง -->
+          <div class="glass-card prefs-card" id="prefsCard">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-user-gear accent-icon"></i>
+                <div>
+                  <h3>ค่าส่วนตัวของฉัน <span class="scope-tag personal">มีผลเฉพาะคุณ</span></h3>
+                  <p class="card-caption">ปรับได้ทุกคน ไม่กระทบผู้ใช้อื่น · ผูกกับบัญชี (login เครื่องไหนก็ได้ค่าเดิม) · ช่องที่ไม่ได้ปรับจะใช้ค่ากลางที่ Administrator ตั้ง</p>
+                </div>
+              </div>
+              <div class="btn-group">
+                <button id="btnBrowserCache" class="btn btn-ghost btn-tiny" data-tip="ล้าง cache ของหน้าเว็บบนเครื่องนี้ (localStorage / Cache Storage) แล้วโหลดหน้าใหม่ — ค่าส่วนตัวที่บันทึกไว้ไม่หาย"><i class="ph-bold ph-broom"></i> ล้าง cache หน้าเว็บ</button>
+                <button id="btnResetPrefs" class="btn btn-ghost btn-tiny"><i class="ph-bold ph-arrow-counter-clockwise"></i> ใช้ค่ากลางทั้งหมด</button>
+                <button id="btnSavePrefs" class="btn btn-primary btn-tiny"><i class="ph-bold ph-floppy-disk"></i> บันทึกค่าส่วนตัว</button>
+              </div>
+            </div>
+            <form id="prefsForm" class="set-groups cols" onsubmit="return false"></form>
+          </div>
+          </div>
+
+          <!-- ===== หมวด: เกณฑ์ตรวจ QC ===== -->
+          <div class="set-pane" data-sec="qc" role="tabpanel">
+          <!-- Preset Selection Cards -->
+          <div class="glass-card presets-card" data-perm="settings.view">
+            <div class="card-header-compact">
+              <span class="card-title-icon"><i class="ph-bold ph-bookmarks"></i></span>
+              <div>
+                <h3>เกณฑ์มาตรฐานสำเร็จรูป (Broadcast Presets)</h3>
+                <p class="card-caption">เลือกเกณฑ์มาตรฐานตามประเภทงานเพื่อตั้งค่าพารามิเตอร์อัตโนมัติ</p>
+              </div>
+            </div>
+
+            <div class="preset-cards-grid" id="presetCardsGrid">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+
+          <!-- ค่ากลาง: เกณฑ์ภาพ / เสียง (group.section = qc) -->
+          <div class="glass-card settings-form-card set-frame" data-perm="settings.view">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-faders accent-icon"></i>
+                <div>
+                  <h3>เกณฑ์ภาพ / เสียง <span class="scope-tag global">มีผลกับทุกคน</span></h3>
+                  <p class="card-caption">ค่าตัวเลขที่ใช้วัดว่าเจอปัญหาหรือไม่ — ต้องเหมือนกันทุกคน · ช่องสีส้ม = Administrator เท่านั้น</p>
+                </div>
+              </div>
+              <button id="btnResetSettings" class="btn btn-ghost btn-tiny" title="คืนเกณฑ์ QC ทุกค่าเป็นค่าเริ่มต้น — ต้องกดบันทึกค่ากลางจึงมีผล">
+                <i class="ph-bold ph-arrow-counter-clockwise"></i>
+                <span>คืนค่าเริ่มต้นเกณฑ์ QC</span>
+              </button>
+            </div>
+            <form id="settingsForm" class="set-groups" data-set-form="qc" onsubmit="return false"></form>
+          </div>
+
+          <!-- กฎตัดสิน Pass / Fail: Tier 1 Metadata Pre-check -> Tier 2 Focus Value -->
+          <div class="glass-card rules-card" id="rulesCard" data-perm="settings.view">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-gavel accent-icon"></i>
+                <div>
+                  <h3>กฎตัดสิน Pass / Fail <span class="scope-tag global">มีผลกับทุกคน</span> <span id="judgeDirty" class="dirty-tag hidden">ยังไม่บันทึก</span></h3>
+                  <p class="card-caption">ตรวจตามลำดับ: Tier 1 Metadata Pre-check (ffprobe — ก่อนถอดรหัส) → Tier 2 Focus Value (ภาพ/เสียง) · ทุกแถวตั้งระดับได้แบบเดียวกัน: Fail = ไม่ผ่าน · Warning = เตือน แต่ผ่าน · Ignore = ไม่นำมาตัดสิน</p>
+                </div>
+              </div>
+              <div class="btn-group">
+                <button id="btnResetJudge" class="btn btn-ghost btn-tiny" data-perm="settings.edit" title="คืนระดับของ Focus Value เป็นค่าเริ่มต้น (ไม่แตะ Metadata Rule)"><i class="ph-bold ph-arrow-counter-clockwise"></i> คืนค่าเริ่มต้น</button>
+                <button id="btnSaveJudge" class="btn btn-primary btn-tiny" data-perm="settings.edit"><i class="ph-bold ph-floppy-disk"></i> บันทึกกฎ</button>
+              </div>
+            </div>
+            <div id="rulesError" class="lock-note hidden"></div>
+
+            <!-- Tier 1 -->
+            <section class="judge-tier" data-tier="1">
+              <header class="judge-tier-head">
+                <span class="tier-no">TIER 1</span>
+                <div>
+                  <h4>Metadata Pre-check <span class="badge-tag" id="rulesCountTag">0</span></h4>
+                  <p class="card-caption">อ่าน metadata อย่างเดียว (เร็ว) — ถ้า Rule ระดับ Fail ไม่ผ่านและนโยบายด้านล่าง = Fail จะหยุดก่อนถึง Tier 2 · ไฟล์: <code id="rulesFile">config/metadata_rules.yaml</code></p>
+                </div>
+              </header>
+              <div class="rules-opts">
+                <label class="toggle-wrap"><input type="checkbox" id="rulesEnabled"><span>เปิดใช้ Metadata Pre-check</span></label>
+                <label class="inline-field"><span>เมื่อ metadata ผ่าน</span>
+                  <select id="rulesOnPass" class="form-control compact">
+                    <option value="full_qc">ตรวจ Tier 2 ต่อ (Full QC)</option>
+                    <option value="pass">ส่งเข้า passed ทันที (ไม่ตรวจ Tier 2)</option>
+                  </select></label>
+                <label class="inline-field"><span>เมื่อ Rule ระดับ Fail ไม่ผ่าน</span>
+                  <select id="judgeMetaPolicy" class="form-control compact rule-select" aria-label="นโยบายเมื่อ Metadata Rule ระดับ Fail ไม่ผ่าน">
+                    <option value="fail">Fail — หยุดตรวจ ไม่ผ่าน</option>
+                    <option value="warn">Warning — เตือน แล้วตรวจ Tier 2 ต่อ</option>
+                    <option value="ignore">Ignore — ไม่นำมาตัดสิน ตรวจ Tier 2 ต่อ</option>
+                  </select></label>
+              </div>
+              <div style="overflow-x:auto">
+                <table class="utable rules-table judge-table">
+                  <thead><tr><th>ชื่อ Rule</th><th>Field</th><th>เงื่อนไข</th><th>ค่า</th><th>ระดับ</th><th>ข้อความแจ้งเตือน</th><th></th></tr></thead>
+                  <tbody id="rulesTbody"></tbody>
+                </table>
+              </div>
+              <div class="rules-test">
+                <button id="btnAddRule" class="btn btn-ghost btn-tiny" data-perm="settings.advanced"><i class="ph-bold ph-plus"></i> เพิ่ม Rule</button>
+                <span class="card-caption" data-keep>ไฟล์ตัวอย่างจาก Input — แสดงค่าจริงใต้ช่อง “ค่า” ของทุก Rule (กดเพื่อใช้) · ปุ่มทดสอบใช้ Rule ที่บันทึกแล้ว:</span>
+                <select id="rulesTestFile" class="form-control compact grow" aria-label="ไฟล์สำหรับทดสอบ"></select>
+                <button id="btnTestRules" class="btn btn-ghost btn-tiny"><i class="ph-bold ph-flask"></i> ทดสอบ</button>
+              </div>
+              <div id="rulesTestResult" class="meta-check-body"></div>
+            </section>
+
+            <div class="judge-flow" aria-hidden="true"><i class="ph-bold ph-arrow-down"></i> ผ่าน Tier 1 แล้วจึงถอดรหัสภาพ/เสียง</div>
+
+            <!-- Tier 2 -->
+            <section class="judge-tier" data-tier="2">
+              <header class="judge-tier-head">
+                <span class="tier-no">TIER 2</span>
+                <div>
+                  <h4>Focus Value (ภาพ / เสียง)</h4>
+                  <p class="card-caption">หัวข้อที่วัดระหว่างถอดรหัส — เกณฑ์ (ตัวเลข) ปรับได้ที่ “เกณฑ์ภาพ / เสียง” ด้านบน · ตรงนี้ตั้งว่าเจอแล้วจะตัดสินอย่างไร</p>
+                </div>
+              </header>
+              <div style="overflow-x:auto">
+                <table class="utable judge-table">
+                  <thead><tr><th>หัวข้อตรวจ</th><th>เกณฑ์ปัจจุบัน</th><th>ระดับ</th></tr></thead>
+                  <tbody id="focusTbody"></tbody>
+                </table>
+              </div>
+            </section>
+            <p id="judgeRoNote" class="card-caption hidden"></p>
+          </div>
+          </div>
+
+          <!-- ===== หมวด: Error Shot / ไฟล์ ===== -->
+          <div class="set-pane" data-sec="files" role="tabpanel">
+          <div class="glass-card settings-form-card set-frame" data-perm="settings.view">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-film-slate accent-icon"></i>
+                <div>
+                  <h3>Error Shot / โฟลเดอร์ / การแยกไฟล์ <span class="scope-tag global">มีผลกับทุกคน</span></h3>
+                  <p class="card-caption">คลิป Error Shot, โฟลเดอร์ Input / Output และการย้ายไฟล์หลังตรวจ</p>
+                </div>
+              </div>
+            </div>
+            <form class="set-groups cols" data-set-form="files" onsubmit="return false"></form>
+          </div>
+          </div>
+
+          <!-- ===== หมวด: ระบบ ===== -->
+          <div class="set-pane" data-sec="system" role="tabpanel">
+          <div class="glass-card settings-form-card set-frame" data-perm="settings.view">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-cpu accent-icon"></i>
+                <div>
+                  <h3>ระบบ <span class="scope-tag global">มีผลกับทุกคน</span></h3>
+                  <p class="card-caption">Engine, Loop Monitor, การเข้าใช้งาน และค่าเริ่มต้นการแสดงผลของผู้ใช้</p>
+                </div>
+              </div>
+            </div>
+            <form class="set-groups cols" data-set-form="system" onsubmit="return false"></form>
+          </div>
+
+          <!-- ระบบ / Cache (Administrator) -->
+          <div class="glass-card cache-card" id="cacheCard" data-perm="settings.advanced">
+            <div class="card-header-between wrap">
+              <div class="title-with-icon"><i class="ph-bold ph-broom accent-icon"></i>
+                <div><h3>ล้างไฟล์ Cache</h3>
+                  <p class="card-caption" data-keep>ไฟล์ที่สร้างใหม่ได้หรือไฟล์ชั่วคราว — วิดีโอและรายงาน QC ไม่ถูกลบ</p></div></div>
+              <div class="btn-group">
+                <button id="btnCacheScan" class="btn btn-ghost btn-tiny"><i class="ph-bold ph-magnifying-glass"></i> สแกน</button>
+                <button id="btnCacheClear" class="btn btn-danger btn-tiny"><i class="ph-bold ph-trash"></i> ล้างที่เลือก</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto"><table class="utable cache-table">
+              <thead><tr><th></th><th>หมวด</th><th>จำนวนไฟล์</th><th>ขนาด</th></tr></thead>
+              <tbody id="cacheTbody"></tbody></table></div>
+          </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- TAB 4: LOGGING & HISTORY (ประวัติและคลังรายงาน) -->
+      <!-- ======================================================== -->
+      <section id="tab-logging" class="tab-pane">
+        <div class="logging-layout">
+          <!-- Full Terminal Screen -->
+          <div class="glass-card terminal-card">
+            <div class="card-header-between">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-terminal-window accent-icon"></i>
+                <h3>Broadcast Console Log Stream</h3>
+              </div>
+              <div class="terminal-actions">
+                <label class="toggle-wrap">
+                  <input type="checkbox" id="chkAutoScroll" checked>
+                  <span>Auto-scroll</span>
+                </label>
+                <button id="btnCopyLogs" class="btn btn-tiny btn-ghost">
+                  <i class="ph-bold ph-copy"></i> คัดลอก Log
+                </button>
+                <button id="btnClearFullLog" class="btn btn-tiny btn-ghost">
+                  <i class="ph-bold ph-trash"></i> ล้าง Log
+                </button>
+              </div>
+            </div>
+
+            <div class="full-terminal" id="fullTerminal">
+              <!-- Log entries streamed here -->
+            </div>
+          </div>
+
+          <!-- Historical Reports Explorer -->
+          <div class="glass-card history-card">
+            <div class="card-header-between">
+              <div class="title-with-icon">
+                <i class="ph-bold ph-archive accent-icon"></i>
+                <h3>คลังรายงานย้อนหลัง (Generated Reports Archive)</h3>
+              </div>
+              <button id="btnRefreshReports" class="btn btn-ghost btn-tiny">
+                <i class="ph-bold ph-arrows-clockwise"></i> รีเฟรช
+              </button>
+            </div>
+
+            <div class="reports-scroll-list" id="reportsArchiveList">
+              <div class="empty-list-state">
+                <i class="ph ph-folder-dashed"></i>
+                <span>ยังไม่มีรายงานประวัติในโฟลเดอร์ output/</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================================================== -->
+      <!-- TAB: USERS / GROUPS / PERMISSIONS (Administrator) -->
+      <!-- ======================================================== -->
+      <section id="tab-admin" class="tab-pane">
+        <div class="subtabs" id="adminSubtabs">
+          <button class="active" data-sub="users"><i class="ph-bold ph-user-list"></i> ผู้ใช้</button>
+          <button data-sub="groups" data-perm="groups.manage"><i class="ph-bold ph-users-four"></i> กลุ่ม & สิทธิ์</button>
+          <button data-sub="alerts" data-perm="alerts.broadcast"><i class="ph-bold ph-megaphone"></i> ส่งข้อความ</button>
+          <button data-sub="audit"><i class="ph-bold ph-list-magnifying-glass"></i> Audit Log</button>
+        </div>
+
+        <!-- users -->
+        <div class="admin-sub" id="sub-users">
+          <div class="admin-layout">
+            <div class="glass-card">
+              <div class="card-header-between"><div class="title-with-icon"><i class="ph-bold ph-user-list accent-icon"></i><h3>ผู้ใช้ทั้งหมด <span class="badge-tag" id="userCountTag">0</span></h3></div></div>
+              <div class="user-toolbar">
+                <label class="search-wrap grow"><i class="ph-bold ph-magnifying-glass"></i>
+                  <input id="userSearch" class="form-control compact" type="search" placeholder="ค้นหาชื่อหรืออีเมล" aria-label="ค้นหาชื่อหรืออีเมล"></label>
+                <select id="userFilterStatus" class="form-control compact" aria-label="กรองตามสถานะ" title="กรองตามสถานะ">
+                  <option value="">ทุกสถานะ</option><option value="active">ใช้งาน</option><option value="pending">รออนุมัติ</option>
+                  <option value="disabled">ระงับ</option><option value="locked">ถูกล็อก</option></select>
+                <select id="userFilterGroup" class="form-control compact" aria-label="กรองตามกลุ่ม" title="กรองตามกลุ่ม"><option value="">ทุกกลุ่ม</option></select>
+              </div>
+              <div style="overflow-x:auto"><table class="utable"><thead><tr><th>ผู้ใช้</th><th>กลุ่ม</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead>
+                <tbody id="userTbody"></tbody></table></div>
+              <div id="userEmpty" class="empty-list-state hidden"><span>ไม่พบผู้ใช้ที่ตรงกับเงื่อนไข</span></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:20px">
+              <div class="glass-card">
+                <div class="title-with-icon" style="margin-bottom:12px"><i class="ph-bold ph-user-plus accent-icon"></i><h3>เพิ่มผู้ใช้</h3></div>
+                <form id="formNewUser" class="field-stack" onsubmit="return false">
+                  <label class="field"><span>ชื่อ</span><input class="form-control" name="name" required minlength="2"></label>
+                  <label class="field"><span>อีเมล</span><input class="form-control" name="email" type="email" required></label>
+                  <label class="field"><span>รหัสผ่านเริ่มต้น</span><input class="form-control" name="password" type="text" required></label>
+                  <div class="field"><span>กลุ่ม</span><div class="group-check" id="newUserGroups"></div></div>
+                  <button class="btn btn-primary" id="btnCreateUser"><i class="ph-bold ph-plus"></i> สร้างผู้ใช้</button>
+                </form>
+              </div>
+              <div class="glass-card">
+                <div class="title-with-icon" style="margin-bottom:8px"><i class="ph-bold ph-scroll accent-icon"></i><h3>ข้อกำหนดการเพิ่มผู้ใช้</h3></div>
+                <ul class="policy-list" id="policyList"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- groups -->
+        <div class="admin-sub hidden" id="sub-groups">
+          <div class="admin-layout">
+            <div class="glass-card full">
+              <div class="card-header-between wrap">
+                <div class="title-with-icon"><i class="ph-bold ph-shield-check accent-icon"></i><h3>สิทธิ์ของแต่ละกลุ่ม (Permission Matrix)</h3></div>
+                <button class="btn btn-primary btn-tiny" id="btnSaveMatrix"><i class="ph-bold ph-floppy-disk"></i> บันทึกสิทธิ์</button>
+              </div>
+              <p class="card-caption" style="margin-bottom:10px">ติ๊กเพื่อกำหนดสิทธิ์ · กลุ่ม Administrator มีทุกสิทธิ์เสมอ (แก้ไขไม่ได้) · สิทธิ์ของผู้ใช้ = รวมสิทธิ์จากทุกกลุ่มที่อยู่</p>
+              <div style="overflow-x:auto"><table class="perm-matrix" id="permMatrix"></table></div>
+            </div>
+            <div class="glass-card">
+              <div class="title-with-icon" style="margin-bottom:12px"><i class="ph-bold ph-users-four accent-icon"></i><h3>กลุ่มทั้งหมด</h3></div>
+              <div id="groupList" class="field-stack"></div>
+            </div>
+            <div class="glass-card">
+              <div class="title-with-icon" style="margin-bottom:12px"><i class="ph-bold ph-plus-circle accent-icon"></i><h3>สร้างกลุ่มใหม่</h3></div>
+              <form id="formNewGroup" class="field-stack" onsubmit="return false">
+                <label class="field"><span>รหัสกลุ่ม (a-z 0-9 _ -)</span><input class="form-control" name="name" required pattern="[a-z0-9][a-z0-9_\-]{1,39}"></label>
+                <label class="field"><span>ชื่อที่แสดง</span><input class="form-control" name="label" required></label>
+                <label class="field"><span>คำอธิบาย</span><input class="form-control" name="description"></label>
+                <label class="field"><span>คัดลอกสิทธิ์จาก</span><select class="form-control" name="copy_from" id="copyFromGroup"><option value="">— ไม่มีสิทธิ์ (ไปติ๊กใน Matrix) —</option></select></label>
+                <button class="btn btn-primary" id="btnCreateGroup"><i class="ph-bold ph-plus"></i> สร้างกลุ่ม</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- broadcast -->
+        <div class="admin-sub hidden" id="sub-alerts">
+          <div class="glass-card" style="max-width:720px">
+            <div class="title-with-icon" style="margin-bottom:12px"><i class="ph-bold ph-megaphone accent-icon"></i><h3>ส่งข้อความแจ้งเตือนถึงผู้ใช้</h3></div>
+            <form id="formBroadcast" class="field-stack" onsubmit="return false">
+              <div class="form-row">
+                <label class="field"><span>ส่งถึง</span><select class="form-control" name="target" id="bcTarget"><option value="all">ผู้ใช้ทั้งหมด</option></select></label>
+                <label class="field"><span>ระดับ</span><select class="form-control" name="level">
+                  <option value="info">ข้อมูล</option><option value="success">สำเร็จ</option><option value="warning">เตือน</option><option value="error">ด่วน / ผิดพลาด</option></select></label>
+              </div>
+              <label class="field"><span>หัวข้อ</span><input class="form-control" name="title" required maxlength="200"></label>
+              <label class="field"><span>ข้อความ</span><textarea class="form-control" name="message" rows="4" maxlength="2000"></textarea></label>
+              <button class="btn btn-primary" id="btnBroadcast"><i class="ph-bold ph-paper-plane-tilt"></i> ส่งข้อความ</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- audit -->
+        <div class="admin-sub hidden" id="sub-audit">
+          <div class="glass-card">
+            <div class="card-header-between"><div class="title-with-icon"><i class="ph-bold ph-list-magnifying-glass accent-icon"></i><h3>Audit Log (200 รายการล่าสุด)</h3></div>
+              <button class="btn btn-ghost btn-tiny" id="btnAuditRefresh"><i class="ph-bold ph-arrows-clockwise"></i> รีเฟรช</button></div>
+            <div id="auditList"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+      <!-- Manual: เลือกไฟล์ตรวจ -->
+      <div id="pickerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="เลือกไฟล์ตรวจ">
+        <div class="modal-box glass-card picker-box">
+              <div class="file-select-card">
+                <div class="card-header-between wrap">
+                  <div class="title-with-icon">
+                    <i class="ph-bold ph-folder-open accent-icon"></i>
+                    <div>
+                      <h3>ไฟล์ในคลัง (input/)</h3>
+                      <p class="card-caption" id="fileSummary">MXF, MP4, MOV, MKV — เลือกได้หลายไฟล์</p>
+                    </div>
+                  </div>
+                  <button id="btnRefreshFiles" class="btn btn-ghost btn-tiny" title="รีเฟรชรายชื่อไฟล์">
+                    <i class="ph-bold ph-arrows-clockwise"></i>
+                  </button>
+                </div>
+                <!-- อัปโหลดจากเครื่องผู้ใช้ -> Input ของเซิร์ฟเวอร์ -->
+                <div class="upload-wrap" id="uploadWrap">
+                  <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-describedby="uploadHint"
+                       aria-label="อัปโหลดไฟล์จากเครื่อง: ลากไฟล์มาวาง หรือกดเพื่อเลือกไฟล์">
+                    <i class="ph-bold ph-cloud-arrow-up"></i>
+                    <div class="uz-text">
+                      <div><b>ลากไฟล์มาวางที่นี่</b> หรือ <span class="uz-link">เลือกไฟล์จากเครื่อง</span></div>
+                      <div class="uz-hint" id="uploadHint">อัปโหลดเข้าโฟลเดอร์ Input ของเซิร์ฟเวอร์ · MXF, MP4, MOV, MKV, AVI, TS</div>
+                    </div>
+                    <input type="file" id="uploadInput" multiple accept=".mxf,.mp4,.mov,.mkv,.avi,.ts" hidden>
+                  </div>
+                  <div class="upload-opts">
+                    <label class="toggle-wrap" data-tip="อัปโหลดเสร็จแล้วส่งเข้าคิวตรวจทันที (ใช้เกณฑ์ปัจจุบัน) — ปิดไว้ = ติ๊กเลือกไฟล์แล้วกดเริ่มตรวจเอง">
+                      <input type="checkbox" id="chkUploadAutoStart"><span>ตรวจทันทีเมื่ออัปโหลดเสร็จ</span></label>
+                    <span class="grow"></span>
+                    <button class="btn btn-ghost btn-tiny hidden" id="btnUploadClear" type="button" data-tip="ล้างรายการที่อัปโหลดเสร็จ / ยกเลิก / ผิดพลาด">
+                      <i class="ph-bold ph-broom"></i> ล้างรายการ</button>
+                  </div>
+                  <div class="upload-list hidden" id="uploadList" aria-live="polite" aria-label="รายการอัปโหลด"></div>
+                </div>
+                <div class="file-filter-row">
+                  <label class="toggle-wrap select-all-wrap"><input type="checkbox" id="chkSelectAll"><span>เลือกทั้งหมด</span></label>
+                  <input id="fileFilter" class="form-control compact grow" type="search" placeholder="ค้นหาชื่อไฟล์..." aria-label="ค้นหาไฟล์">
+                </div>
+                <div class="file-list" id="fileList" role="listbox" aria-multiselectable="true">
+                  <div class="empty-list-state"><i class="ph ph-spinner"></i><span>กำลังโหลดรายการไฟล์...</span></div>
+                </div>
+                <!-- ตรวจอะไรบ้าง (qcsuite/engine/scope.py) — ใช้กับงานที่เริ่มจากหน้าต่างนี้เท่านั้น -->
+                <details class="scope-panel" id="scopePanel">
+                  <summary><i class="ph-bold ph-list-checks accent-icon"></i><b>ตรวจอะไรบ้าง</b>
+                    <span class="scope-tag personal hidden" id="scopePartial">ตรวจบางส่วน</span>
+                    <span class="dim small scope-text" id="scopeText" data-keep>ตรวจทั้งหมด</span>
+                    <button type="button" class="btn btn-ghost btn-tiny hidden" id="btnScopeAll" title="ตรวจทุกหัวข้อตาม QC Format">ตรวจทั้งหมด</button></summary>
+                  <div class="sa-scope-body">
+                    <label class="toggle-wrap"><input type="checkbox" id="scVideo" checked><span><b>ภาพ</b> <span class="dim">· จอดำ</span></span></label>
+                    <label class="toggle-wrap"><input type="checkbox" id="scAudio" checked><span><b>เสียง</b></span></label>
+                    <div class="sa-scope-sub" id="scAudioBox">
+                      <div class="sa-scope-row"><span class="dim small">Track</span>
+                        <div class="seg-toggle" role="radiogroup" aria-label="Audio Track ที่ตรวจ">
+                          <button type="button" class="seg active" data-tracks="all" role="radio" aria-checked="true">ทุก Track</button>
+                          <button type="button" class="seg" data-tracks="pick" role="radio" aria-checked="false">เลือก Track</button></div></div>
+                      <div class="sa-scope-row hidden" id="scTrackPick">
+                        <div class="sa-chips" id="scTrackChips"></div>
+                        <input id="scTrackInput" class="form-control compact mono" placeholder="เช่น 1,2 หรือ 1-4" spellcheck="false" aria-label="Audio Track ที่ตรวจ">
+                      </div>
+                      <div class="sa-scope-row"><span class="dim small">หัวข้อ</span><div class="sa-chips" id="scChecks"></div></div>
+                    </div>
+                    <label class="toggle-wrap"><input type="checkbox" id="scMeta" checked><span><b>Metadata</b> <span class="dim">· Tier 1 Rule (ความละเอียด, codec, fps …)</span></span></label>
+                  </div>
+                  <p class="dim small sa-scope-note">ตรวจบางส่วน = ไฟล์อยู่ที่ Input ต่อ (ไม่แยกไป passed / failed) และไม่นับใน Analytics · หัวข้อที่ไม่ตรวจไม่ถูกนับในผล · ไม่ตรวจภาพ/เสียงหรือเลือกบาง Track จะตรวจเร็วขึ้น</p>
+                </details>
+                <div class="file-actions-row">
+                  <button id="btnStartQC" class="btn btn-primary glow-btn" disabled>
+                    <i class="ph-bold ph-play"></i>
+                    <span id="btnStartLabel">เลือกไฟล์ก่อน</span>
+                  </button>
+                </div>
+              </div>
+          <div class="modal-actions"><button class="btn btn-ghost" id="btnClosePicker">ปิดหน้าต่าง</button></div>
+        </div>
+      </div>
+
+      <!-- อัปโหลด: ชื่อไฟล์ซ้ำกับที่มีใน Input -->
+      <div id="conflictModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="conflictTitle">
+        <div class="modal-box glass-card" style="width:min(560px,100%)">
+          <div class="title-with-icon"><i class="ph-bold ph-copy accent-icon warn"></i><h3 id="conflictTitle">มีไฟล์ชื่อนี้ใน Input แล้ว</h3></div>
+          <p class="card-caption" style="margin:10px 0 8px;font-size:13px">ไฟล์ต่อไปนี้มีชื่อซ้ำกับไฟล์ที่อยู่ใน Input — ต้องการทำอย่างไร?</p>
+          <ul class="conflict-list" id="conflictList"></ul>
+          <div class="modal-actions">
+            <button id="conflictSkip" class="btn btn-ghost">ข้ามไฟล์ที่ซ้ำ</button>
+            <button id="conflictRename" class="btn btn-ghost" data-tip="อัปโหลดเป็นชื่อใหม่ เช่น ชื่อไฟล์ (1).mxf — ไฟล์เดิมไม่ถูกแตะ">เก็บทั้งคู่ (ตั้งชื่อใหม่)</button>
+            <button id="conflictReplace" class="btn btn-danger" data-tip="เขียนทับไฟล์เดิมใน Input (รายงานเก่ายังอยู่)"><i class="ph-bold ph-swap"></i> แทนที่ไฟล์เดิม</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ลากไฟล์เข้าหน้า Monitoring -->
+      <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+        <div class="drop-card"><i class="ph-bold ph-cloud-arrow-up"></i>
+          <b>วางไฟล์เพื่ออัปโหลดเข้า Input</b><span>MXF, MP4, MOV, MKV, AVI, TS</span></div>
+      </div>
+
+    <!-- Generic in-page confirm (browser confirm() can be silently blocked) -->
+    <!-- Folder picker (ปุ่ม Browse ของค่าที่เป็น Path) -->
+    <div id="folderModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="folderTitle">
+      <div class="modal-box glass-card folder-box">
+        <div class="card-header-between">
+          <div class="title-with-icon"><i class="ph-bold ph-folder-open accent-icon"></i><h3 id="folderTitle">เลือกโฟลเดอร์</h3></div>
+          <label class="toggle-wrap"><input type="checkbox" id="folderHidden"><span>แสดงโฟลเดอร์ซ่อน</span></label>
+        </div>
+        <div class="folder-roots" id="folderRoots"></div>
+        <div class="folder-path"><button class="btn btn-ghost btn-tiny" id="folderUp" aria-label="ขึ้นหนึ่งระดับ"><i class="ph-bold ph-arrow-up"></i></button>
+          <input id="folderPath" class="form-control compact mono grow" aria-label="Path"><button class="btn btn-ghost btn-tiny" id="folderGo">ไป</button></div>
+        <div class="folder-list" id="folderList" role="listbox" aria-label="โฟลเดอร์"></div>
+        <div class="folder-new"><input id="folderNewName" class="form-control compact grow" placeholder="ชื่อโฟลเดอร์ใหม่" aria-label="ชื่อโฟลเดอร์ใหม่">
+          <button class="btn btn-ghost btn-tiny" id="folderMkdir"><i class="ph-bold ph-folder-plus"></i> สร้าง</button></div>
+        <div class="modal-actions"><button class="btn btn-ghost" id="folderCancel">ยกเลิก</button>
+          <button class="btn btn-primary" id="folderChoose"><i class="ph-bold ph-check"></i> เลือกโฟลเดอร์นี้</button></div>
+      </div>
+    </div>
+
+    <!-- แก้ไขผู้ใช้ -->
+    <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="umTitle">
+      <div class="modal-box glass-card edit-box">
+        <div class="edit-head">
+          <div class="edit-avatar" id="umAvatar" data-no-i18n></div>
+          <div class="grow" style="min-width:0">
+            <h3 id="umTitle">แก้ไขผู้ใช้</h3>
+            <div class="muted edit-sub" id="umSub" data-no-i18n></div>
+          </div>
+          <div class="chips" id="umBadges" style="margin:0"></div>
+          <button class="btn btn-ghost btn-tiny" id="umClose" aria-label="ปิด" title="ปิด"><i class="ph-bold ph-x"></i></button>
+        </div>
+        <div class="edit-body">
+          <div class="lock-note hidden" id="umReadonly"><i class="ph-bold ph-lock"></i><span>บัญชี Administrator แก้ไขได้โดย Administrator เท่านั้น (ดูได้อย่างเดียว)</span></div>
+          <div class="lock-banner hidden" id="umLock"><i class="ph-bold ph-lock-key"></i>
+            <span class="grow" id="umLockText">บัญชีถูกล็อกชั่วคราวเพราะใส่รหัสผ่านผิดหลายครั้ง</span>
+            <button class="btn btn-ghost btn-tiny" id="umUnlock" title="ล้างจำนวนครั้งที่ใส่ผิดและปลดล็อกทันที"><i class="ph-bold ph-lock-open"></i> ปลดล็อก</button></div>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-identification-card"></i> ข้อมูลบัญชี</h4>
+            <div class="form-row">
+              <label class="field"><span>ชื่อ</span><input class="form-control" id="umName" required minlength="2" maxlength="80" data-no-i18n></label>
+              <label class="field"><span>อีเมล <span class="tip-ico" tabindex="0" role="img" aria-label="อีเมลใช้เข้าสู่ระบบ ต้องไม่ซ้ำกับผู้ใช้อื่น และต้องเป็นโดเมนที่อนุญาต" data-tip="อีเมลใช้เข้าสู่ระบบ ต้องไม่ซ้ำกับผู้ใช้อื่น และต้องเป็นโดเมนที่อนุญาต"><i class="ph-bold ph-info"></i></span></span>
+                <input class="form-control" id="umEmail" type="email" required data-no-i18n></label>
+              <label class="field"><span>สถานะ <span class="tip-ico" tabindex="0" role="img" aria-label="ใช้งาน = เข้าระบบได้ · รออนุมัติ = รอ Administrator อนุมัติ · ระงับ = เข้าระบบไม่ได้" data-tip="ใช้งาน = เข้าระบบได้ · รออนุมัติ = รอ Administrator อนุมัติ · ระงับ = เข้าระบบไม่ได้"><i class="ph-bold ph-info"></i></span></span>
+                <select class="form-control" id="umStatus"><option value="active">ใช้งาน</option><option value="pending">รออนุมัติ</option><option value="disabled">ระงับ</option></select></label>
+            </div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-users-four"></i> กลุ่มของผู้ใช้ <span class="badge-tag" id="umGroupCount">0</span>
+              <span class="tip-ico" tabindex="0" role="img" aria-label="ผู้ใช้ต้องอยู่อย่างน้อย 1 กลุ่ม — สิทธิ์ = รวมจากทุกกลุ่ม" data-tip="ผู้ใช้ต้องอยู่อย่างน้อย 1 กลุ่ม — สิทธิ์ = รวมจากทุกกลุ่ม"><i class="ph-bold ph-info"></i></span></h4>
+            <div class="gcard-grid" id="umGroups"></div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-shield-check"></i> สิทธิ์ที่จะได้รับ <span class="badge-tag" id="umPermCount">0</span>
+              <span class="tip-ico" tabindex="0" role="img" aria-label="คำนวณจากกลุ่มที่เลือกด้านบน (แสดงผลทันที ก่อนกดบันทึก)" data-tip="คำนวณจากกลุ่มที่เลือกด้านบน (แสดงผลทันที ก่อนกดบันทึก)"><i class="ph-bold ph-info"></i></span></h4>
+            <div id="umPerms" class="perm-preview"></div>
+          </section>
+
+          <section class="edit-sec" id="umPwSec">
+            <h4><i class="ph-bold ph-key"></i> ตั้งรหัสผ่านใหม่ <span class="tip-ico" tabindex="0" role="img" id="umPwTip" aria-label="เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน" data-tip="เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน"><i class="ph-bold ph-info"></i></span></h4>
+            <div class="pw-row">
+              <input class="form-control mono grow" id="umPw" type="password" autocomplete="new-password" placeholder="เว้นว่างไว้ถ้าไม่ต้องการเปลี่ยน" aria-label="รหัสผ่านใหม่">
+              <button class="btn btn-ghost btn-tiny" id="umPwShow" type="button" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดง/ซ่อนรหัสผ่าน"><i class="ph-bold ph-eye"></i></button>
+              <button class="btn btn-ghost btn-tiny" id="umPwGen" type="button" title="สุ่มรหัสผ่านที่ผ่านนโยบาย"><i class="ph-bold ph-sparkle"></i> สุ่ม</button>
+              <button class="btn btn-ghost btn-tiny" id="umPwCopy" type="button" title="คัดลอกรหัสผ่าน" aria-label="คัดลอกรหัสผ่าน"><i class="ph-bold ph-copy"></i></button>
+            </div>
+            <div class="pw-hint" id="umPwHint"></div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-info"></i> ข้อมูลระบบ</h4>
+            <div class="kv-grid" id="umInfo"></div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-clock-counter-clockwise"></i> กิจกรรมล่าสุด <span class="tip-ico" tabindex="0" role="img" aria-label="สิ่งที่ผู้ใช้นี้ทำ และสิ่งที่ผู้อื่นทำกับบัญชีนี้ (จาก Audit Log)" data-tip="สิ่งที่ผู้ใช้นี้ทำ และสิ่งที่ผู้อื่นทำกับบัญชีนี้ (จาก Audit Log)"><i class="ph-bold ph-info"></i></span></h4>
+            <div id="umActivity" class="activity-list"></div>
+          </section>
+        </div>
+        <div class="modal-actions edit-actions">
+          <button class="btn btn-ghost danger-text" id="umDelete"><i class="ph-bold ph-trash"></i> ลบผู้ใช้</button>
+          <span class="grow"></span>
+          <button class="btn btn-ghost" id="umCancel">ยกเลิก</button>
+          <button class="btn btn-primary" id="umSave"><i class="ph-bold ph-floppy-disk"></i> บันทึก</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- แก้ไขกลุ่ม -->
+    <div id="groupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmTitle">
+      <div class="modal-box glass-card edit-box">
+        <div class="edit-head">
+          <div class="edit-avatar"><i class="ph-bold ph-users-four"></i></div>
+          <div class="grow" style="min-width:0">
+            <h3 id="gmTitle">แก้ไขกลุ่ม</h3>
+            <div class="muted edit-sub"><span>รหัสกลุ่ม</span> <span class="mono" id="gmCode" data-no-i18n></span>
+              <span class="tip-ico" tabindex="0" role="img" aria-label="รหัสกลุ่มเปลี่ยนไม่ได้ เพราะใช้อ้างอิงในการตั้งค่า (เช่น กลุ่มของผู้สมัครใหม่) และการส่งข้อความ" data-tip="รหัสกลุ่มเปลี่ยนไม่ได้ เพราะใช้อ้างอิงในการตั้งค่า (เช่น กลุ่มของผู้สมัครใหม่) และการส่งข้อความ"><i class="ph-bold ph-info"></i></span></div>
+          </div>
+          <div class="chips" id="gmBadges" style="margin:0"></div>
+          <button class="btn btn-ghost btn-tiny" id="gmClose" aria-label="ปิด" title="ปิด"><i class="ph-bold ph-x"></i></button>
+        </div>
+        <div class="edit-body">
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-identification-card"></i> ข้อมูลกลุ่ม</h4>
+            <div class="form-row">
+              <label class="field"><span>ชื่อที่แสดง</span><input class="form-control" id="gmLabel" required maxlength="80" data-no-i18n></label>
+              <label class="field"><span>คำอธิบาย</span><input class="form-control" id="gmDesc" maxlength="300" data-no-i18n></label>
+            </div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-shield-check"></i> สิทธิ์ <span class="badge-tag" id="gmPermCount">0</span>
+              <span class="tip-ico" tabindex="0" role="img" aria-label="ติ๊กสิทธิ์ที่สมาชิกกลุ่มนี้จะได้รับ · ปุ่มท้ายหมวด = เลือก/ยกเลิกทั้งหมวด" data-tip="ติ๊กสิทธิ์ที่สมาชิกกลุ่มนี้จะได้รับ · ปุ่มท้ายหมวด = เลือก/ยกเลิกทั้งหมวด"><i class="ph-bold ph-info"></i></span></h4>
+            <div class="lock-note hidden" id="gmLocked"><i class="ph-bold ph-lock"></i><span>กลุ่ม Administrator มีทุกสิทธิ์เสมอ (แก้ไขไม่ได้)</span></div>
+            <div id="gmPerms" class="perm-cats"></div>
+          </section>
+
+          <section class="edit-sec">
+            <h4><i class="ph-bold ph-user-list"></i> สมาชิก <span class="badge-tag" id="gmMemberCount">0</span>
+              <span class="tip-ico" tabindex="0" role="img" aria-label="การเปลี่ยนสมาชิกมีผลเมื่อกดบันทึก · ผู้ใช้ต้องเหลืออย่างน้อย 1 กลุ่มเสมอ" data-tip="การเปลี่ยนสมาชิกมีผลเมื่อกดบันทึก · ผู้ใช้ต้องเหลืออย่างน้อย 1 กลุ่มเสมอ"><i class="ph-bold ph-info"></i></span></h4>
+            <div class="lock-note hidden" id="gmMembersLocked"><i class="ph-bold ph-lock"></i><span>เฉพาะ Administrator เท่านั้นที่จัดการสมาชิกกลุ่ม Administrator ได้</span></div>
+            <div class="pw-row" id="gmAddRow">
+              <select class="form-control compact grow" id="gmAddUser" aria-label="เลือกผู้ใช้ที่จะเพิ่ม"></select>
+              <button class="btn btn-ghost btn-tiny" id="gmAddBtn" type="button"><i class="ph-bold ph-user-plus"></i> เพิ่มเข้ากลุ่ม</button>
+            </div>
+            <div id="gmMembers" class="member-list"></div>
+          </section>
+        </div>
+        <div class="modal-actions edit-actions">
+          <button class="btn btn-ghost danger-text" id="gmDelete"><i class="ph-bold ph-trash"></i> ลบกลุ่ม</button>
+          <span class="grow"></span>
+          <button class="btn btn-ghost" id="gmCancel">ยกเลิก</button>
+          <button class="btn btn-primary" id="gmSave"><i class="ph-bold ph-floppy-disk"></i> บันทึก</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="confirmModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+      <div class="modal-box glass-card" style="width:min(460px,100%)">
+        <div class="title-with-icon"><i class="ph-bold ph-question accent-icon warn"></i><h3 id="confirmTitle">ยืนยันการทำงาน</h3></div>
+        <p id="confirmMsg" class="card-caption" style="margin:10px 0 18px;font-size:13px"></p>
+        <div class="modal-actions">
+          <button id="confirmNo" class="btn btn-ghost">ยกเลิก</button>
+          <button id="confirmYes" class="btn btn-primary"><i class="ph-bold ph-check"></i> ตกลง</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pwModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-box glass-card" style="width:min(420px,100%)">
+        <div class="title-with-icon"><i class="ph-bold ph-key accent-icon"></i><h3>เปลี่ยนรหัสผ่าน</h3></div>
+        <form id="formPw" class="field-stack" style="margin:14px 0" onsubmit="return false">
+          <label class="field" id="pwCurrentWrap"><span>รหัสผ่านปัจจุบัน</span><input class="form-control" type="password" name="current" autocomplete="current-password"></label>
+          <label class="field"><span>รหัสผ่านใหม่</span><input class="form-control" type="password" name="new" autocomplete="new-password" required></label>
+        </form>
+        <div class="modal-actions"><button class="btn btn-ghost" id="pwCancel">ยกเลิก</button><button class="btn btn-primary" id="pwSave">บันทึก</button></div>
+      </div>
+    </div>
+
+    <!-- Global Toast Notification Container -->
+    <div id="toastContainer" class="toast-container"></div>
+  </div>
+
+  <!-- Custom Scripts -->
+  <script src="js/session.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/upload.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/extras.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2180 3285" width="2180" height="3285" font-family="Sarabun, Noto Sans Thai, Helvetica, Arial, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>
+<rect width="2180" height="3285" fill="#ffffff"/>
+<rect x="470" y="110" width="400" height="90" rx="14" fill="#e9ecef" stroke="#495057" stroke-width="2"/>
+<rect x="120" y="260" width="340" height="100" rx="14" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+<rect x="880" y="250" width="380" height="120" rx="14" fill="#a5d8ff" stroke="#1971c2" stroke-width="2"/>
+<rect x="380" y="430" width="580" height="90" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="470" y="580" width="400" height="90" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<polygon points="670.0,720 770,780.0 670.0,840 570,780.0" fill="#ffec99" stroke="#f08c00" stroke-width="2"/>
+<polygon points="670.0,900 770,960.0 670.0,1020 570,960.0" fill="#ffec99" stroke="#f08c00" stroke-width="2"/>
+<rect x="420" y="1080" width="500" height="70" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="180" y="1210" width="380" height="110" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="780" y="1200" width="420" height="130" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="1260" y="1060" width="360" height="110" rx="14" fill="#f8f9fa" stroke="#868e96" stroke-width="2" stroke-dasharray="8 6"/>
+<rect x="470" y="1390" width="400" height="90" rx="14" fill="#ffc9c9" stroke="#e03131" stroke-width="2"/>
+<rect x="440" y="1530" width="460" height="90" rx="14" fill="#e9ecef" stroke="#495057" stroke-width="2"/>
+<polygon points="670.0,1670 770,1730.0 670.0,1790 570,1730.0" fill="#ffec99" stroke="#f08c00" stroke-width="2"/>
+<rect x="60" y="1860" width="400" height="100" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="820" y="1850" width="420" height="120" rx="14" fill="#ffc9c9" stroke="#e03131" stroke-width="2"/>
+<rect x="780" y="2040" width="500" height="100" rx="14" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+<rect x="1340" y="1850" width="400" height="120" rx="14" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+<rect x="820" y="2210" width="420" height="110" rx="14" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+<rect x="60" y="2380" width="400" height="70" rx="14" fill="#e9ecef" stroke="#495057" stroke-width="2"/>
+<rect x="1340" y="2380" width="400" height="90" rx="14" fill="#f8f9fa" stroke="#868e96" stroke-width="2" stroke-dasharray="8 6"/>
+<polyline points="670.0,200 290.0,260" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,200 1070.0,250" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="290.0,360 670.0,430" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="1070.0,370 670.0,430" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,520 670.0,580" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,670 670.0,720" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,840 670.0,900" fill="none" stroke="#2f9e44" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="770,780.0 1220,780.0 1220,1810.0 1030,1810.0 1030.0,1850.0" fill="none" stroke="#e03131" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,1020 670.0,1080" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="570,960.0 120,960.0 120,1820.0 260,1820.0 260.0,1860.0" fill="none" stroke="#2f9e44" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="1260,1115.0 920,1115.0" fill="none" stroke="#868e96" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#ah)"/>
+<polyline points="670.0,1150 370.0,1210" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,1150 990.0,1200" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="370.0,1320 670.0,1390" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="990.0,1330 670.0,1390" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,1480 670.0,1530" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="670.0,1620 670.0,1670" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="570,1730.0 260,1730.0 260.0,1860.0" fill="none" stroke="#2f9e44" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="770,1730.0 1030,1730.0 1030.0,1850.0" fill="none" stroke="#e03131" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="260.0,1960 260.0,2380" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="1030.0,1970 1030.0,2040" fill="none" stroke="#1e1e1e" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="1240,1910.0 1340,1910.0" fill="none" stroke="#6741d9" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="1540.0,1850 1540.0,1810 1780.0,1810 1780.0,475 960.0,475.0" fill="none" stroke="#6741d9" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#ah)"/>
+<polyline points="1030.0,2140 1030.0,2210" fill="none" stroke="#6741d9" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="820,2265.0 640,2265.0 640,2415.0 460,2415.0" fill="none" stroke="#2f9e44" stroke-width="2" marker-end="url(#ah)"/>
+<polyline points="900,1575.0 1860,1575.0 1860,2340.0 1540,2340.0 1540.0,2380.0" fill="none" stroke="#868e96" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#ah)"/>
+<rect x="1300" y="145" width="26" height="22" rx="14" fill="#a5d8ff" stroke="#1971c2" stroke-width="2"/>
+<rect x="1300" y="179" width="26" height="22" rx="14" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+<rect x="1300" y="213" width="26" height="22" rx="14" fill="#b2f2bb" stroke="#2f9e44" stroke-width="2"/>
+<rect x="1300" y="247" width="26" height="22" rx="14" fill="#ffc9c9" stroke="#e03131" stroke-width="2"/>
+<rect x="1300" y="281" width="26" height="22" rx="14" fill="#ffec99" stroke="#f08c00" stroke-width="2"/>
+<rect x="1300" y="315" width="26" height="22" rx="14" fill="#e9ecef" stroke="#495057" stroke-width="2"/>
+<text x="710.0" y="44" font-size="34" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="710.0" dy="0">Broadcast Media QC Suite — Workflow (v3)</tspan></text>
+<text x="710.0" y="74" font-size="16" fill="#868e96" text-anchor="middle" dominant-baseline="middle"><tspan x="710.0" dy="0">Manual / Auto · Tier 1 Metadata · Tier 2 Focus Value · กฎ Fail / Warning / Ignore · Error Shot · Update / Force</tspan></text>
+<text x="670.0" y="142.85" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">📥 วิดีโอเข้าโฟลเดอร์ Input</tspan><tspan x="670.0" dy="24.3">(Video Server / Copy / Mount)</tspan></text>
+<text x="290.0" y="297.85" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="290.0" dy="0">👤 Manual</tspan><tspan x="290.0" dy="24.3">กด “เลือกไฟล์ตรวจ” (qc.run)</tspan></text>
+<text x="1070.0" y="285.7" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1070.0" dy="0">🔄 Auto (Loop Monitor)</tspan><tspan x="1070.0" dy="24.3">สแกนทุก N วินาที · ไฟล์ใหม่ หรือ</tspan><tspan x="1070.0" dy="24.3">ไฟล์ชื่อเดิมที่เนื้อหาเปลี่ยน</tspan></text>
+<text x="670.0" y="463.525" font-size="17" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">📋 Job Queue — ตรวจพร้อมกัน max_workers ไฟล์</tspan><tspan x="670.0" dy="22.950000000000003">ค่ากลาง + ค่าส่วนตัวของผู้สั่ง (ความยาว Error Shot)</tspan></text>
+<text x="670.0" y="612.85" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">🧾 Tier 1 — Metadata Pre-check</tspan><tspan x="670.0" dy="24.3">ffprobe + config/metadata_rules.yaml</tspan></text>
+<text x="670.0" y="758.4" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">Rule Fail</tspan><tspan x="670.0" dy="21.6">ไม่ผ่าน +</tspan><tspan x="670.0" dy="21.6">นโยบาย=fail?</tspan></text>
+<text x="670.0" y="947.175" font-size="19" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">on_pass</tspan><tspan x="670.0" dy="25.650000000000002">= pass?</tspan></text>
+<text x="670.0" y="1115.0" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">⚙️ Tier 2 — Full QC (PyAV decode ทีละเฟรม)</tspan></text>
+<text x="370.0" y="1253.525" font-size="17" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="370.0" dy="0">🎞️ Video — จอดำ</tspan><tspan x="370.0" dy="22.950000000000003">Luma · Pixel ratio · ระยะเวลาขั้นต่ำ</tspan></text>
+<text x="990.0" y="1243.4" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="990.0" dy="0">🔊 Audio — EBU R128</tspan><tspan x="990.0" dy="21.6">Integrated / Short-term / Momentary · True Peak</tspan><tspan x="990.0" dy="21.6">เงียบ · Track · Mono Sum · Phase / Polarity</tspan></text>
+<text x="1440.0" y="1093.4" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1440.0" dy="0">🛠️ Settings</tspan><tspan x="1440.0" dy="21.6">ค่ากลาง / Preset = เกณฑ์ตัวเลข</tspan><tspan x="1440.0" dy="21.6">กฎตัดสิน = Fail / Warning / Ignore</tspan></text>
+<text x="670.0" y="1423.525" font-size="17" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">✂️ Sync Error Shots (ถ้าไม่ผ่าน)</tspan><tspan x="670.0" dy="22.950000000000003">→ error_shots/&lt;ไฟล์&gt;/</tspan></text>
+<text x="670.0" y="1563.525" font-size="17" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">📄 Report JSON + Log → output/</tspan><tspan x="670.0" dy="22.950000000000003">(+ สถิติเวลา / bytes/s สำหรับ Analytics)</tspan></text>
+<text x="670.0" y="1717.175" font-size="19" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">Verdict</tspan><tspan x="670.0" dy="25.650000000000002">(qc_rules)</tspan></text>
+<text x="260.0" y="1897.85" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="260.0" dy="0">✅ Success (PASSED / WARNING)</tspan><tspan x="260.0" dy="24.3">→ passed/ อัตโนมัติ · Alert ผู้สั่ง</tspan></text>
+<text x="1030.0" y="1885.7" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1030.0" dy="0">❌ Failed (FAILED / ERROR / Metadata)</tspan><tspan x="1030.0" dy="24.3">→ failed/ ทันที</tspan><tspan x="1030.0" dy="24.3">Alert ผู้สั่ง + ผู้ที่ Force ได้</tspan></text>
+<text x="1030.0" y="2078.525" font-size="17" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1030.0" dy="0">🖥️ Monitoring — รายการตรวจ + รายละเอียด</tspan><tspan x="1030.0" dy="22.950000000000003">Standard &amp; ค่าที่วัด · Error Shots · กราฟ LUFS</tspan></text>
+<text x="1540.0" y="1888.4" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1540.0" dy="0">🔁 Update (qc.run)</tspan><tspan x="1540.0" dy="21.6">แก้ไฟล์ / ส่งไฟล์ชื่อเดิมเข้า Input</tspan><tspan x="1540.0" dy="21.6">→ ตรวจใหม่ (รุ่นเก่า → failed/_replaced)</tspan></text>
+<text x="1030.0" y="2243.4" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1030.0" dy="0">⚡ Force (qc.force — Admin)</tspan><tspan x="1030.0" dy="21.6">→ passed/ โดยไม่ตรวจใหม่ (การ์ด = Success)</tspan><tspan x="1030.0" dy="21.6">บันทึก Audit + Alert</tspan></text>
+<text x="260.0" y="2415.0" font-size="18" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="260.0" dy="0">📁 passed/ → พร้อมออกอากาศ</tspan></text>
+<text x="1540.0" y="2414.2" font-size="16" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="1540.0" dy="0">📊 Analytics</tspan><tspan x="1540.0" dy="21.6">Success / Failed · Traffic · bytes/s</tspan></text>
+<rect x="638.5" y="855.0" width="63" height="21.0" fill="#ffffff" opacity=".9"/><text x="670.0" y="870.0" font-size="15" fill="#2f9e44" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">ไม่หยุด</tspan></text>
+<rect x="1161.5" y="1280.0" width="117" height="21.0" fill="#ffffff" opacity=".9"/><text x="1220.0" y="1295.0" font-size="15" fill="#e03131" text-anchor="middle" dominant-baseline="middle"><tspan x="1220.0" dy="0">หยุด (FAILED)</tspan></text>
+<rect x="638.5" y="1035.0" width="63" height="21.0" fill="#ffffff" opacity=".9"/><text x="670.0" y="1050.0" font-size="15" fill="#1e1e1e" text-anchor="middle" dominant-baseline="middle"><tspan x="670.0" dy="0">full_qc</tspan></text>
+<rect x="57.0" y="1375.0" width="126" height="21.0" fill="#ffffff" opacity=".9"/><text x="120.0" y="1390.0" font-size="15" fill="#2f9e44" text-anchor="middle" dominant-baseline="middle"><tspan x="120.0" dy="0">pass (เร็วสุด)</tspan></text>
+<rect x="1060.0" y="1100.0" width="60" height="21.0" fill="#ffffff" opacity=".9"/><text x="1090.0" y="1115.0" font-size="15" fill="#868e96" text-anchor="middle" dominant-baseline="middle"><tspan x="1090.0" dy="0">เกณฑ์</tspan></text>
+<rect x="370.0" y="1715.0" width="90" height="21.0" fill="#ffffff" opacity=".9"/><text x="415.0" y="1730.0" font-size="15" fill="#2f9e44" text-anchor="middle" dominant-baseline="middle"><tspan x="415.0" dy="0">ไม่มี Fail</tspan></text>
+<rect x="868.5" y="1715.0" width="63" height="21.0" fill="#ffffff" opacity=".9"/><text x="900.0" y="1730.0" font-size="15" fill="#e03131" text-anchor="middle" dominant-baseline="middle"><tspan x="900.0" dy="0">มี Fail</tspan></text>
+<rect x="1624.0" y="1795.0" width="72" height="21.0" fill="#ffffff" opacity=".9"/><text x="1660.0" y="1810.0" font-size="15" fill="#6741d9" text-anchor="middle" dominant-baseline="middle"><tspan x="1660.0" dy="0">ตรวจใหม่</tspan></text>
+<text x="1300" y="128" font-size="18" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1300" dy="0">Legend</tspan></text>
+<text x="1338" y="161" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">อัตโนมัติ</tspan></text>
+<text x="1338" y="195" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">ผู้ใช้กด / หน้าจอ</tspan></text>
+<text x="1338" y="229" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">ประมวลผล / ผ่าน</tspan></text>
+<text x="1338" y="263" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">พบปัญหา / Failed</tspan></text>
+<text x="1338" y="297" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">จุดตัดสินใจ</tspan></text>
+<text x="1338" y="331" font-size="16" fill="#1e1e1e" text-anchor="start" dominant-baseline="middle"><tspan x="1338" dy="0">โฟลเดอร์ / ไฟล์</tspan></text>
+</svg>

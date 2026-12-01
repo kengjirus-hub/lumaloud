@@ -1,0 +1,27 @@
+# media & runtime data (ไม่เก็บใน git)
+data/
+input/
+output/
+passed/
+failed/
+error_shots/
+error_clips/
+logs/
+*.mxf
+*.mp4
+*.mov
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+instance/
+*.db
+# build ตัวติดตั้ง Desktop App (packaging/build.py)
+/build/
+/dist/
+packaging/bin/
+packaging/build/
+packaging/dist/
+# ตัวติดตั้ง Standalone แยกตามเวอร์ชัน (หน้า /download)
+/Snapshot/

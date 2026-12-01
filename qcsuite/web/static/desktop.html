@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>การเชื่อมต่อ Desktop | Broadcast QC Suite</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/img/favicon.png">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/phosphor/regular.css">
+  <link rel="stylesheet" href="vendor/phosphor/bold.css">
+  <script src="js/i18n-en.js"></script>
+  <script src="js/i18n.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/themes.css">
+</head>
+<body class="broadcast-theme auth-page">
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-grid"></div>
+  <main class="auth-shell">
+    <section class="auth-brand">
+      <div class="brand-icon big has-logo"><img src="/img/app-icon.png" alt="QC Suite"></div>
+      <h1>QC SUITE <span class="gradient-text">DESKTOP</span></h1>
+      <p>Desktop App ตรวจไฟล์จาก Offline Folder (ในเครื่อง) และ Online Folder (NAS) ·
+        ใช้บัญชีผู้ใช้และค่ากลางจาก Web App</p>
+    </section>
+
+    <section class="auth-card glass-card">
+      <h3 class="title-with-icon"><i class="ph-bold ph-plugs-connected accent-icon"></i> การเชื่อมต่อ Web App</h3>
+      <div id="dMsg" class="auth-msg hidden" role="status"></div>
+
+      <form id="dForm" class="auth-pane" autocomplete="off">
+        <label class="field"><span>Web App URL</span>
+          <input class="form-control" name="web_url" placeholder="https://qc.example.com" required spellcheck="false"></label>
+        <label class="field"><span>Node Token <small class="muted" id="tokHint">(ค่าเดียวกับ QC_NODE_TOKEN บน Web App)</small></span>
+          <input class="form-control" type="password" name="token" autocomplete="off" spellcheck="false"></label>
+        <div class="form-row">
+          <button class="btn btn-ghost" type="button" id="btnTest"><i class="ph-bold ph-pulse"></i> ทดสอบ</button>
+          <button class="btn btn-primary" type="submit"><i class="ph-bold ph-floppy-disk"></i> บันทึก & เชื่อมต่อ</button>
+        </div>
+      </form>
+
+      <div id="dStatus" class="card-caption" style="line-height:1.8;overflow-wrap:anywhere"></div>
+      <div id="dLocal" class="hidden">
+        <label class="toggle-wrap"><input type="checkbox" id="chkAutostart">
+          <span>เปิด QC Suite อัตโนมัติเมื่อเข้าเครื่อง (ย่อหน้าต่างไว้ — Auto / Sync ทำงานทันที)</span></label>
+        <p class="card-caption" id="dVersion"></p>
+      </div>
+      <div class="form-row" id="dActions">
+        <button class="btn btn-ghost hidden" type="button" id="btnSync"><i class="ph-bold ph-arrows-clockwise"></i> Sync ตอนนี้</button>
+        <a class="btn btn-ghost" id="btnBack" href="/"><i class="ph-bold ph-arrow-left"></i> กลับ</a>
+      </div>
+    </section>
+  </main>
+  <script src="js/desktop.js"></script>
+</body>
+</html>

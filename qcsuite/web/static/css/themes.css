@@ -1,0 +1,149 @@
+/* =========================================================
+   THEMES — <html data-theme="dark | neon | amber | light">
+   ทุกสีของหน้าจอมาจากตัวแปรชุดนี้ (style.css / auth.css / analytics.css ใช้ var(...))
+   เพิ่มธีมใหม่: คัดลอกบล็อกหนึ่ง เปลี่ยนชื่อ + ค่า แล้วเพิ่มชื่อใน i18n.js (THEMES) และ parameters.py (ui_theme)
+   ========================================================= */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --acc-rgb: 6, 182, 212;        /* หลัก (cyan) */
+  --acc2-rgb: 139, 92, 246;      /* รอง (violet) */
+  --accent-cyan: rgb(var(--acc-rgb));
+  --accent-violet: rgb(var(--acc2-rgb));
+  --ink-rgb: 255, 255, 255;      /* เส้น / ไฮไลต์บางๆ บนพื้นหลัง */
+  --surface-rgb: 15, 23, 42;
+  --surface-hi-rgb: 26, 36, 56;
+  --deep-rgb: 2, 6, 23;
+  --bg-dark: #070a13;
+  --bg-card: rgba(17, 24, 39, .72);
+  --bg-surface: #0f172a;
+  --popover-bg: #0d1424;
+  --terminal-bg: #050811;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-dim: #64748b;
+  --text-soft: #cbd5e1;
+  --text-soft2: #b6c2d4;
+  --hud-a: rgb(var(--acc-rgb));
+  --hud-b: rgb(var(--acc2-rgb));
+  --hud-ok: #10b981;
+  --hud-bad: #f43f5e;
+  --hud-warn: #f59e0b;
+  --hud-glow: .55;               /* ความแรงของแสงเรือง (0 = ปิด) */
+  --hud-scan: .035;              /* ความเข้ม scanline */
+}
+
+/* Sci-Fi นีออน — พื้นดำลึก ฟ้าอิเล็กทริก + ชมพูแมเจนตา เรืองแสงแรง */
+:root[data-theme="neon"] {
+  --acc-rgb: 0, 240, 255;
+  --acc2-rgb: 255, 43, 214;
+  --surface-rgb: 6, 12, 30;
+  --surface-hi-rgb: 14, 24, 52;
+  --deep-rgb: 1, 3, 12;
+  --bg-dark: #020410;
+  --bg-card: rgba(6, 12, 32, .78);
+  --bg-surface: #050a1e;
+  --popover-bg: #060c22;
+  --terminal-bg: #01030a;
+  --text-main: #e8fbff;
+  --text-muted: #8fb3c9;
+  --text-dim: #5d7a92;
+  --text-soft: #c4e6f2;
+  --text-soft2: #a4cfe0;
+  --accent-emerald: #00ff9c;
+  --accent-rose: #ff3864;
+  --hud-ok: #00ff9c;
+  --hud-bad: #ff3864;
+  --hud-warn: #ffd000;
+  --hud-glow: .9;
+  --hud-scan: .06;
+}
+
+/* Terminal อำพัน — จอ CRT สีอำพัน */
+:root[data-theme="amber"] {
+  --acc-rgb: 255, 176, 0;
+  --acc2-rgb: 255, 110, 30;
+  --surface-rgb: 22, 14, 4;
+  --surface-hi-rgb: 38, 25, 8;
+  --deep-rgb: 10, 6, 1;
+  --bg-dark: #0b0702;
+  --bg-card: rgba(24, 15, 4, .8);
+  --bg-surface: #160e04;
+  --popover-bg: #1a1105;
+  --terminal-bg: #070401;
+  --text-main: #ffe7b8;
+  --text-muted: #c79a5a;
+  --text-dim: #8a6a3e;
+  --text-soft: #f2d29b;
+  --text-soft2: #dcb67a;
+  --accent-sky: #ffcf66;
+  --hud-ok: #9be15d;
+  --hud-bad: #ff5a36;
+  --hud-warn: #ffd166;
+  --hud-glow: .7;
+  --hud-scan: .07;
+}
+
+/* สว่าง — สำหรับห้องที่มีแสงมาก / พิมพ์รายงาน */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --acc-rgb: 2, 132, 199;
+  --acc2-rgb: 109, 40, 217;
+  --ink-rgb: 15, 23, 42;
+  --surface-rgb: 241, 245, 249;
+  --surface-hi-rgb: 226, 232, 240;
+  --deep-rgb: 248, 250, 252;
+  --bg-dark: #e9eef5;
+  --bg-card: rgba(255, 255, 255, .92);
+  --bg-surface: #ffffff;
+  --popover-bg: #ffffff;
+  --terminal-bg: #0f172a;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --text-soft: #334155;
+  --text-soft2: #475569;
+  --accent-emerald: #059669;
+  --accent-rose: #e11d48;
+  --accent-amber: #d97706;
+  --accent-sky: #0284c7;
+  --hud-ok: #059669;
+  --hud-bad: #e11d48;
+  --hud-warn: #d97706;
+  --hud-glow: 0;
+  --hud-scan: 0;
+  --shadow-card: 0 8px 24px -12px rgba(15, 23, 42, .25);
+}
+/* light: สีอ่อนที่เขียนตายตัวไว้สำหรับพื้นมืด -> เข้มขึ้นให้อ่านได้ */
+:root[data-theme="light"] .ambient-glow { opacity: .12; }
+:root[data-theme="light"] .btn-eject, :root[data-theme="light"] .k-BLACK, :root[data-theme="light"] .k-TRUE_PEAK,
+:root[data-theme="light"] .k-TOO_LOUD, :root[data-theme="light"] .k-err, :root[data-theme="light"] .menu-item.danger,
+:root[data-theme="light"] .auth-msg.error { color: #be123c; }
+:root[data-theme="light"] .k-TOO_LOW, :root[data-theme="light"] .chip.admin, :root[data-theme="light"] .set-item .lock,
+:root[data-theme="light"] .adv-tag, :root[data-theme="light"] .status-pill-sm.pending, :root[data-theme="light"] .auth-msg.info { color: #b45309; }
+:root[data-theme="light"] .chip { color: #6d28d9; }
+:root[data-theme="light"] .full-terminal, :root[data-theme="light"] .full-terminal * { color: #e2e8f0; }
+:root[data-theme="light"] .form-control { color: var(--text-main); background: #fff; border-color: rgba(15, 23, 42, .18); }
+:root[data-theme="light"] .glass-card { box-shadow: var(--shadow-card); backdrop-filter: none; }
+:root[data-theme="light"] .qc-tip { background: #0f172a; color: #f8fafc; }
+
+/* ---- theme / language controls (header + login) ---- */
+.lang-btn { font: 800 12px var(--font-mono); letter-spacing: .5px; width: auto; min-width: 40px; padding: 0 10px; }
+.theme-pop { width: 230px; }
+.theme-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--text-main); font: 600 13px var(--font-main); cursor: pointer; text-align: left; }
+.theme-opt:hover, .theme-opt:focus-visible { background: rgba(var(--ink-rgb), .06); outline: none; }
+.theme-opt.active { border-color: rgba(var(--acc-rgb), .55); background: rgba(var(--acc-rgb), .1); }
+.theme-opt.active::after { content: "✓"; margin-left: auto; color: var(--accent-cyan); }
+.sw { width: 26px; height: 18px; border-radius: 5px; flex: 0 0 auto; border: 1px solid rgba(var(--ink-rgb), .25); }
+.sw-dark { background: linear-gradient(135deg, #070a13 45%, #06b6d4 45% 70%, #8b5cf6 70%); }
+.sw-neon { background: linear-gradient(135deg, #020410 45%, #00f0ff 45% 70%, #ff2bd6 70%); }
+.sw-amber { background: linear-gradient(135deg, #0b0702 45%, #ffb000 45% 70%, #ff6e1e 70%); }
+.sw-light { background: linear-gradient(135deg, #e9eef5 45%, #0284c7 45% 70%, #6d28d9 70%); }
+.auth-ui { position: fixed; top: 16px; right: 16px; z-index: 50; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html { transition: background-color .2s; }
+:root[data-theme="light"] .nav-tab.active { color: #0f172a; background: linear-gradient(135deg, rgba(var(--acc-rgb), .16), rgba(var(--acc2-rgb), .12)); }
+:root[data-theme="light"] .btn-approve { color: #047857; background: rgba(5, 150, 105, .1); border-color: rgba(5, 150, 105, .5); }
+:root[data-theme="light"] .btn-eject { background: rgba(225, 29, 72, .08); border-color: rgba(225, 29, 72, .45); }
+:root[data-theme="light"] .verdict-chip.idle { color: #475569; }
+:root[data-theme="light"] .preset-card .hl span { color: #075985; background: rgba(2, 132, 199, .1); }

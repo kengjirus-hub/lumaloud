@@ -1,0 +1,47 @@
+# ═══════════════════════════════════════════════════════════════════
+# BROADCAST MEDIA QC SUITE — Installation Config
+# ═══════════════════════════════════════════════════════════════════
+# ทุกพารามิเตอร์นิยามไว้ที่ qcsuite/settings/parameters.py (ชนิด/ช่วง/ค่าเริ่มต้น)
+# ไฟล์นี้ใช้ override ค่าเริ่มต้นตอนติดตั้ง — ค่าที่ผู้ใช้ปรับจากหน้า Settings
+# จะถูกเก็บที่ data/state/settings.json (มีความสำคัญสูงกว่าไฟล์นี้)
+# ล็อกค่าด้วย env:  QC_<KEY>=...  เช่น  QC_INPUT_DIR=/Volumes/FTP/incoming
+
+parameters:
+  # ── Paths (relative = นับจากโฟลเดอร์โปรเจกต์)
+  input_dir: data/input
+  output_dir: data/output
+  passed_dir: data/passed
+  failed_dir: data/failed
+  error_shots_dir: data/error_shots
+  # ── Output sorting
+  auto_sort: true
+  transfer_mode: move          # move | copy
+  # ── Engine
+  max_workers: 2
+  # ── Loop monitor
+  loop_interval_seconds: 5
+  loop_file_pattern: "*.mxf"
+  loop_auto_start: false
+
+# ── Web server
+web:
+  host: 0.0.0.0
+  port: 8080
+
+# ── Authentication
+auth:
+  # ผู้ใช้คนแรกที่สมัคร = Administrator อัตโนมัติ (bootstrap)
+  # สมัครเองได้ไหม: open = ได้เลย (เป็น viewer), approval = สมัครได้แต่ต้องให้ admin อนุมัติ, closed = admin สร้างให้เท่านั้น
+  registration: approval
+  default_group: viewer          # group ที่ผู้สมัครใหม่ได้รับ
+  allowed_email_domains: []      # เช่น ["thairath.co.th"] — ว่าง = ทุกโดเมน
+  password_min_length: 8
+  session_hours: 12
+  # Google OAuth: ใส่ค่าใน env (ห้ามใส่ในไฟล์นี้)
+  #   QC_GOOGLE_CLIENT_ID / QC_GOOGLE_CLIENT_SECRET
+  #   Redirect URI ที่ต้องลงทะเบียนใน Google Cloud Console:  http(s)://<host>:<port>/auth/google/callback
+# ── บทบาทของเครื่อง (Desktop Primary / Web Online) — รายละเอียด: docs/CONFIG.md หัวข้อ "บทบาทของเครื่อง"
+# node:
+#   role: standalone            # standalone (เดิม) | web = Web App ไม่ตรวจ QC | desktop = Desktop App
+#   web_url: https://qc.example.com   # Desktop: URL ของ Web App
+# token ใส่ใน env QC_NODE_TOKEN เท่านั้น (ค่าเดียวกันทั้ง Web และ Desktop)
