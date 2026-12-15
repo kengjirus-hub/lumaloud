@@ -245,13 +245,15 @@ def win_installer(icons: Path) -> Path:
         print(f"download {WEBVIEW2_URL}")
         urllib.request.urlretrieve(WEBVIEW2_URL, wv2)
     # ผลเป็น ASCII ล้วน (ไม่ขึ้นกับ code page ของ console)
-    sig = subprocess.run(["powershell", "-NoProfile", "-Command",
+    ps = shutil.which("pwsh") or "powershell"
+    sig = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command",
                           f"$s = Get-AuthenticodeSignature -LiteralPath '{wv2}'; "
                           "$s.Status.ToString() + '|' + [int]($s.SignerCertificate.Subject -like '*O=Microsoft Corporation*')"],
                          capture_output=True, text=True, encoding="ascii", errors="replace")
     if sig.stdout.strip() != "Valid|1":
         wv2.unlink(missing_ok=True)
-        raise SystemExit(f"WebView2 bootstrapper signature ไม่ถูกต้อง: {sig.stdout.strip()}")
+        raise SystemExit(f"WebView2 bootstrapper signature ไม่ถูกต้อง: {sig.stdout.strip()} {sig.stderr.strip()[-600:]} "
+                         f"(size {wv2.stat().st_size if wv2.exists() else 0})")
     iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
     if not Path(iscc).exists() and not shutil.which("iscc"):
         raise SystemExit("ไม่พบ Inno Setup 6 (choco install innosetup)")
