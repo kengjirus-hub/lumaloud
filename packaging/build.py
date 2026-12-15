@@ -1,14 +1,8 @@
-"""สร้างตัวติดตั้ง Desktop App / Standalone — รันบน OS ปลายทาง (macOS -> .dmg · Windows -> Setup .exe)
-
+"""สร้างตัวติดตั้ง Lumaloud — รันบน OS ปลายทาง (macOS -> .dmg · Windows -> Setup .exe)
   pip install -r requirements-build.txt
-  python packaging/build.py              # Desktop App -> dist/
+  python packaging/build.py              # -> dist/
   python packaging/build.py --skip-test  # ไม่รัน self-test หลัง build
-  python packaging/build.py --target standalone --server-url https://qc.example.com [--publish]
-      แอป Standalone: ฝัง QC Format ของ Server หลัก (อ่านจาก --server-root = โฟลเดอร์ที่ Server รันอยู่
-      ค่าเริ่มต้น = โปรเจกต์นี้) · --publish [--notes "…"] = คัดลอกตัวติดตั้งไป Snapshot/<เวอร์ชัน>/ (standalone_dist_dir)
-
 ขั้นตอน: ไอคอน -> ffmpeg static (ตรวจ SHA-256) -> PyInstaller -> self-test ตัวแอปที่ได้ -> แพ็กเป็น .dmg / Setup .exe
-
 Signing (ไม่บังคับ — ไม่ตั้ง = ได้ไฟล์ที่ยังไม่ sign; macOS ได้ ad-hoc signature):
   macOS   QC_MAC_SIGN_IDENTITY="Developer ID Application: <ชื่อ> (<TEAMID>)"
           QC_NOTARY_PROFILE=<ชื่อ profile จาก `xcrun notarytool store-credentials`>   -> notarize + staple .dmg
@@ -17,7 +11,7 @@ Signing (ไม่บังคับ — ไม่ตั้ง = ได้ไฟ
 from __future__ import annotations
 
 import argparse
-import json
+
 import os
 import platform
 import shutil
@@ -31,7 +25,7 @@ DIST = ROOT / "dist"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "packaging"))
 
-from qcsuite import __version__  # noqa: E402
+from lumaloud import __version__  # noqa: E402
 
 MAC = sys.platform == "darwin"
 WIN = os.name == "nt"
@@ -48,20 +42,15 @@ def arch() -> str:
 
 
 class Target:
-    """ชื่อไฟล์ / bundle ของแต่ละแอป"""
-
-    def __init__(self, kind: str):
-        self.kind = kind
-        sa = kind == "standalone"
-        self.spec = ROOT / "packaging" / ("standalone.spec" if sa else "qcsuite.spec")
-        self.app_name = "QC Suite Standalone" if sa else "QC Suite"       # ชื่อ .app / volume / ชื่อที่แสดง
-        self.exe = "QCSuiteStandalone" if sa else "QCSuite"
-        self.file_prefix = "QCSuite-Standalone" if sa else "QCSuite"    # distribution.FILE_RE ต้องตรงกับชื่อนี้
-        self.iss = ROOT / "packaging" / "windows" / ("standalone.iss" if sa else "qcsuite.iss")
-        self.description = "QC Suite Standalone" if sa else "QC Suite Desktop"
+    spec = ROOT / "packaging" / "lumaloud.spec"
+    app_name = "Lumaloud"            # ชื่อ .app / volume / ชื่อที่แสดง
+    exe = "Lumaloud"
+    file_prefix = "Lumaloud"
+    iss = ROOT / "packaging" / "windows" / "lumaloud.iss"
+    description = "Lumaloud — Video & Audio QC"
 
 
-T = Target("desktop")
+T = Target()
 
 
 def win_version_file() -> Path:
@@ -70,7 +59,7 @@ def win_version_file() -> Path:
     f.write_text(f"""VSVersionInfo(
   ffi=FixedFileInfo(filevers={v}, prodvers={v}, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('CompanyName', 'Broadcast Media QC Suite'),
+    StringStruct('CompanyName', 'Broadcast Media Lumaloud'),
     StringStruct('FileDescription', '{T.description}'),
     StringStruct('FileVersion', '{__version__}'),
     StringStruct('ProductName', '{T.app_name}'),
@@ -81,10 +70,8 @@ def win_version_file() -> Path:
     return f
 
 
-def pyinstaller(ffmpeg: Path, icons: Path, bundle: Path = None) -> None:
+def pyinstaller(ffmpeg: Path, icons: Path) -> None:
     env = {**os.environ, "QC_BUILD_FFMPEG": str(ffmpeg), "QC_BUILD_ICONS": str(icons)}
-    if bundle:
-        env["QC_BUILD_BUNDLE"] = str(bundle)
     if WIN:
         env["QC_BUILD_VERSION_FILE"] = str(win_version_file())
     run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", DIST,
@@ -98,7 +85,7 @@ def app_exe() -> Path:
 
 
 def self_test() -> None:
-    """รันตัวแอปที่ build แล้วด้วย --self-test (ffmpeg ที่แนบมา / PyAV / server / หน้าเว็บ)"""
+    """รันตัวแอปที่ build แล้วด้วย --self-test (ffmpeg ที่แนบมา / ตรวจคลิปทดสอบ / หน้าจอ)"""
     import json
     exe = app_exe()
     report = BUILD / "selftest.json"
@@ -173,14 +160,14 @@ end run
 
 
 def mac_dmg(app: Path, icons: Path) -> Path:
-    """.dmg ที่มีไอคอนของ volume + หน้าต่าง Finder จัดวาง (ลาก QC Suite -> Applications)"""
+    """.dmg ที่มีไอคอนของ volume + หน้าต่าง Finder จัดวาง (ลาก Lumaloud -> Applications)"""
     stage = BUILD / "dmg"
     shutil.rmtree(stage, ignore_errors=True)
     stage.mkdir(parents=True)
     run(["ditto", app, stage / app.name])
     (stage / "Applications").symlink_to("/Applications")
     dmg = DIST / f"{T.file_prefix}-{__version__}-macOS-{arch()}.dmg"
-    rw = BUILD / "qcsuite-rw.dmg"
+    rw = BUILD / "lumaloud-rw.dmg"
     for f in (dmg, rw):
         f.unlink(missing_ok=True)
     _retry(["hdiutil", "create", "-volname", T.app_name, "-srcfolder", stage, "-ov", "-format", "UDRW", "-fs", "HFS+", rw])
@@ -268,77 +255,10 @@ def win_installer(icons: Path) -> Path:
     return DIST / f"{T.file_prefix}-{__version__}-Windows-x64-Setup.exe"
 
 
-# ---------------------------------------------------------------------- Standalone: QC Format ของ Server หลัก
-def standalone_bundle(server_root: Path, server_url: str) -> Path:
-    """build/standalone_bundle/{qc_format.json, standalone.json} — ฝังในตัวแอป (อ่านอย่างเดียว เปลี่ยนได้ด้วยการอัปเดต)"""
-    import json
-    from qcsuite.engine.metadata_rules import MetadataRules
-    from qcsuite.settings import AppConfig
-    from qcsuite.standalone import qcformat
-    from qcsuite.standalone.store import normalize_url
-    url = normalize_url(server_url)
-    cfg = AppConfig(root=server_root)
-    fmt = qcformat.from_server(cfg, MetadataRules(server_root / "config" / "metadata_rules.yaml"),
-                               source=url.split("//", 1)[1])
-    qcformat.validate(fmt)
-    out = BUILD / "standalone_bundle"
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "qc_format.json").write_text(json.dumps(fmt, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out / "standalone.json").write_text(json.dumps({"server_url": url}), encoding="utf-8")
-    print(f"QC Format {fmt['format_version']} จาก {server_root} · Server {url}")
-    return out
-
-
-def publish(installer: Path, server_root: Path, notes: str = "") -> Path:
-    """คัดลอกตัวติดตั้งไป Snapshot/<เวอร์ชัน>/ ของ Server (standalone_dist_dir) — หน้า /download และปุ่มอัปเดตเห็นทันที
-    เวอร์ชันเก่าเก็บไว้ (ดาวน์โหลดย้อนหลังได้) · publish เวอร์ชันเดิมซ้ำ = แทนไฟล์ของ OS นั้นในเวอร์ชันนั้น"""
-    import time
-    from qcsuite.services.distribution import FILE_RE
-    from qcsuite.settings import AppConfig
-    m = FILE_RE.match(installer.name)
-    if not m:
-        raise SystemExit(f"ชื่อไฟล์ไม่ตรงรูปแบบของหน้าดาวน์โหลด: {installer.name}")
-    dest_dir = AppConfig(root=server_root).path("standalone_dist_dir") / m["version"]
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest = dest_dir / installer.name
-    if dest.exists():
-        print(f"⚠ มี {dest.name} ใน Snapshot/{m['version']} แล้ว — แทนด้วยไฟล์ที่ build ใหม่")
-    tmp = dest_dir / (installer.name + ".part")          # คัดลอกเสร็จแล้วค่อยเปลี่ยนชื่อ (ไม่มีไฟล์ครึ่งๆ บนหน้าเว็บ)
-    shutil.copy2(installer, tmp)
-    os.replace(tmp, dest)
-    rel_file = dest_dir / "release.json"
-    try:
-        rel = json.loads(rel_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        rel = {}
-    rel["version"] = m["version"]
-    rel["built_at"] = time.time()
-    if notes:
-        rel["notes"] = notes
-    rel_file.write_text(json.dumps(rel, ensure_ascii=False, indent=1), encoding="utf-8")
-    return dest
-
-
-# ---------------------------------------------------------------------- main
 def main() -> None:
-    global T
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-test", action="store_true")
-    ap.add_argument("--target", choices=("desktop", "standalone"), default="desktop")
-    ap.add_argument("--server-url", default=os.environ.get("QC_STANDALONE_SERVER", ""),
-                    help="Standalone: URL ของ Server หลักที่ใช้ Sign in / อัปเดต")
-    ap.add_argument("--server-root", default=str(ROOT),
-                    help="Standalone: โฟลเดอร์ของ Server หลัก (มี config/ และ data/state/settings.json)")
-    ap.add_argument("--publish", action="store_true", help="Standalone: คัดลอกตัวติดตั้งไป Snapshot/<เวอร์ชัน>/ ของ Server")
-    ap.add_argument("--notes", default="", help="Standalone + --publish: สิ่งที่เปลี่ยนในเวอร์ชันนี้ (แสดงบนหน้าดาวน์โหลด)")
     a = ap.parse_args()
-    T = Target(a.target)
-    bundle = None
-    if a.target == "standalone":
-        if not a.server_url:
-            raise SystemExit("--target standalone ต้องระบุ --server-url (หรือ QC_STANDALONE_SERVER)")
-        BUILD.mkdir(exist_ok=True)
-        bundle = standalone_bundle(Path(a.server_root).resolve(), a.server_url)
     if not (MAC or WIN):
         raise SystemExit("build ได้บน macOS หรือ Windows เท่านั้น")
     import fetch_ffmpeg
@@ -347,7 +267,7 @@ def main() -> None:
     icons = BUILD / "icons"
     make_icons.main(icons)
     ffmpeg = fetch_ffmpeg.main()
-    pyinstaller(ffmpeg, icons, bundle)
+    pyinstaller(ffmpeg, icons)
     if not a.skip_test:
         self_test()
     if MAC:
@@ -361,8 +281,6 @@ def main() -> None:
         out = win_installer(icons)
         win_sign(out)
     print(f"\n✅ {out}  ({out.stat().st_size / 1024 / 1024:.1f} MB)")
-    if a.publish and a.target == "standalone":
-        print(f"📦 เผยแพร่ที่ {publish(out, Path(a.server_root).resolve(), a.notes)}")
 
 
 if __name__ == "__main__":

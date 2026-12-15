@@ -1,6 +1,7 @@
-# Build ตัวติดตั้ง Desktop App: macOS (Apple Silicon + Intel) .dmg และ Windows x64 Setup .exe
-#   - push tag v* -> build + แนบไฟล์กับ GitHub Release
-#   - Actions -> "Desktop build" -> Run workflow -> build อย่างเดียว (ดาวน์โหลดจาก Artifacts)
+# Build ตัวติดตั้ง Lumaloud: macOS (Apple Silicon + Intel) .dmg และ Windows x64 Setup .exe
+#   - push tag v* -> build ทุก OS + แนบไฟล์กับ GitHub Release
+#   - Actions -> "Desktop build" -> Run workflow (เลือก OS ได้) -> ดาวน์โหลดจาก Artifacts
+#     หรือ: gh workflow run desktop-build.yml -f platforms=windows
 # Signing (ไม่บังคับ — ไม่ตั้ง secret = ได้ไฟล์ที่ยังไม่ sign):
 #   macOS  : MAC_CERT_P12_BASE64, MAC_CERT_PASSWORD, MAC_SIGN_IDENTITY, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
 #   Windows: WIN_CERT_PFX_BASE64, WIN_CERT_PASSWORD
@@ -16,31 +17,49 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - run: brew install ffmpeg
-      - run: pip install -r requirements.txt
-      - run: python -m pytest tests/ -q --ignore=tests/test_e2e_api.py --ignore=tests/test_lufs_shots.py --ignore=tests/test_presets_real.py
-
-  build:
-    needs: test
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15          # Apple Silicon (arm64)
-          - os: macos-15-intel    # Intel (x86_64)
-          - os: windows-latest    # x64
+          - { os: macos-15, py: "3.14", ffmpeg: "brew install ffmpeg" }
+          - { os: windows-latest, py: "3.13", ffmpeg: "choco install ffmpeg -y --no-progress" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.py }}
+      - run: ${{ matrix.ffmpeg }}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests/ -q
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        shell: bash
+        run: |
+          mac='{"os":"macos-15","py":"3.14"},{"os":"macos-15-intel","py":"3.14"}'
+          win='{"os":"windows-latest","py":"3.13"}'   # pythonnet (ที่ pywebview ใช้บน Windows) รองรับ 3.13 แบบ stable
+          case "${{ inputs.platforms }}" in
+            windows) inc="$win" ;;
+            macos) inc="$mac" ;;
+            *) inc="$mac,$win" ;;
+          esac
+          echo "matrix={\"include\":[$inc]}" >> "$GITHUB_OUTPUT"
+  build:
+    needs: [test, plan]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.py }}
       - run: pip install -r requirements-build.txt
 
       - name: Install Inno Setup
@@ -66,9 +85,9 @@ jobs:
           security list-keychain -d user -s "$KC"
           rm "$RUNNER_TEMP/cert.p12"
           if [ -n "$APPLE_ID" ]; then
-            xcrun notarytool store-credentials qcsuite-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            xcrun notarytool store-credentials lumaloud-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
               --password "$APPLE_APP_PASSWORD" --keychain "$KC"
-            echo "QC_NOTARY_PROFILE=qcsuite-notary" >> "$GITHUB_ENV"
+            echo "QC_NOTARY_PROFILE=lumaloud-notary" >> "$GITHUB_ENV"
           fi
           echo "QC_MAC_SIGN_IDENTITY=${{ secrets.MAC_SIGN_IDENTITY }}" >> "$GITHUB_ENV"
 
@@ -88,7 +107,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: QCSuite-${{ matrix.os }}
+          name: Lumaloud-${{ matrix.os }}
           path: |
             dist/*.dmg
             dist/*-Setup.exe
@@ -109,4 +128,4 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "QC Suite ${{ github.ref_name }}" --generate-notes
+        run: gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "Lumaloud ${{ github.ref_name }}" --generate-notes

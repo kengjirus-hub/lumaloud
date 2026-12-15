@@ -1,15 +1,13 @@
-# QC Suite Standalone (แยกจากโปรเจกต์ Server — พักไว้)
+# Lumaloud (Desktop app)
 
-แยกออกมาจาก `~/Desktop/AI CHAMPION/dev` เมื่อ 1 ธ.ค. 2026 เพื่อให้โปรเจกต์ dev ดูแลเฉพาะ Web / Server
-โฟลเดอร์นี้เป็นสำเนาเต็มของโค้ด ณ วันที่แยก (Engine / Services ที่แอปใช้ร่วมอยู่ในนี้ด้วย) จึง build และรันได้เอง
+Lumaloud = **Luma** (สัญญาณภาพ) + **Loud** (ความดังของเสียง) — แอปตรวจไฟล์ภาพและเสียงในเครื่อง
+พัฒนาต่อจาก QC Suite Standalone 4.x (ธ.ค. 2026) เปลี่ยนชื่อ เริ่มเวอร์ชันใหม่ที่ 1.0.0
 
-- รันแอป: `.venv/bin/python -m qcsuite.standalone`
-- ทดสอบ: `.venv/bin/python -m pytest tests/test_standalone.py -q`
-- build: `.venv/bin/python packaging/build.py --target standalone --server-url http://<Server>:8080`
-  (ต้องติดตั้ง `requirements-build.txt` ก่อน) ได้ไฟล์ใน `dist/`
-- เผยแพร่ขึ้นหน้า /download ของ Server: วางไฟล์ไว้ที่ `<Server>/Snapshot/<เวอร์ชัน>/`
-  หรือสั่งที่โปรเจกต์ Server: `tools/publish_standalone.py <ไฟล์ .dmg/.exe> --notes "…"`
-- คู่มือ: `docs/STANDALONE.md` และ `docs/manuals/` (ส่วนที่ 2 ของ USER_MANUAL)
+- เอาออก: Sign in / ผู้ใช้ / Role, การต่อ Server หลัก (QC Format, อัปเดตจาก Server), Workspace, Web server / โหมด browser / HTTP API (Flask), Analytics, Desktop App แบบ node, PyAV / numpy
+- เป็นแอปอย่างเดียว: หน้าจอโหลดจากไฟล์ในตัวแอป คุยกับโปรแกรมผ่าน bridge ของ pywebview ไม่เปิด port ใดๆ
+- Engine ใช้ ffmpeg + ffprobe อย่างเดียว: ภาพ (Black, Freeze, Stutter, Cadence, Frame gap, Broadcast range, Glitch, Flash, Field order) และเสียง (Integrated, Short-term, Momentary, True Peak, LRA, Silence, Dropout, Clipping, Phase, DC) วิเคราะห์ในรอบเดียว
+- การใช้งาน: Drag & drop = ตรวจครั้งเดียว · Add folder = Auto check
+- Settings: Profile หลายชุด + Preset มาตรฐาน + Import / Export · ค่าของโปรแกรมแยกต่างหาก
+- ข้อมูลผู้ใช้อยู่ที่โฟลเดอร์ `Lumaloud` (ไม่ใช้ข้อมูลของ `QCSuiteStandalone` เดิม)
 
-ต่อกับ Server ผ่าน API เดียวเท่านั้น (Server ฝั่ง dev ยังมีให้):
-`POST /api/standalone/signin` · `GET /api/standalone/update` · `GET /api/public/downloads` · `GET /download/files/<ชื่อไฟล์>`
+รัน: `.venv/bin/python -m lumaloud` · ทดสอบ: `.venv/bin/python -m pytest tests/ -q` · build: `python packaging/build.py`

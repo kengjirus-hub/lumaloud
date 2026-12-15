@@ -1,81 +1,69 @@
-# Broadcast Media QC Suite v3
+# Lumaloud
 
-ระบบตรวจ QC ไฟล์ออกอากาศ (MXF AVC-Intra 1080i50 และอื่นๆ) ผ่านหน้าเว็บ ตรวจเป็น 2 ชั้น:
-- **Tier 1: Metadata Pre-check** (ffprobe ไม่ถึง 1 วินาที) ตรวจตาม Rule เช่น ความละเอียด, codec, fps, จำนวน channel
-- **Tier 2: Focus Value** (ถอดรหัสทีละเฟรม)
-  - **ภาพ**: จอดำ
-  - **เสียง**: Loudness EBU R128 (Integrated / Short-term / Momentary / True Peak / LRA), เสียงเงียบ, จำนวน Audio Track / Channel, Mono Sum Clipping, **Phase / Polarity** (กลับเฟส)
-- **กฎตัดสิน Pass / Fail**: ทุกหัวข้อตั้งได้ว่าเจอแล้วเป็น **Fail** (ไม่ผ่าน), **Warning** (เตือนแต่ผ่าน) หรือ **Ignore** (ไม่นำมาตัดสิน)
-- **Sync Error Shot**: ตัดคลิปภาพ+เสียงรอบจุดที่มีปัญหา
 
-ระบบแยกไฟล์เป็น Success / Failed ให้อัตโนมัติ งานที่ Failed ตรวจใหม่ได้ด้วยปุ่ม Update หรือส่งผ่านด้วย Force (Admin)
-มีโหมด Manual และ Auto (เฝ้าโฟลเดอร์), อัปโหลดไฟล์จากเครื่อง, หน้า Analytics, ผู้ใช้ / กลุ่ม / สิทธิ์, ค่าส่วนตัวต่อผู้ใช้, การแจ้งเตือน, 4 ธีม และสลับภาษา ไทย / English
 
-```bash
-cd "$HOME/Desktop/AI CHAMPION/dev"
-source .venv/bin/activate
-python -m qcsuite
-```
-เปิดที่ <http://127.0.0.1:8080> · ตัวเลือก: `--port 8090 --host 127.0.0.1 --no-browser` · ติดตั้งครั้งแรกดู [docs/INSTALL.md](docs/INSTALL.md)
-ครั้งแรกให้กด **สมัครสมาชิก** ผู้ใช้คนแรกจะเป็น Administrator อัตโนมัติ
+**Luma** (ภาพ) + **Loud** (เสียง) — Desktop app สำหรับตรวจไฟล์ภาพและเสียง (macOS / Windows) ทำงานในเครื่องทั้งหมด ไม่มีเว็บ ไม่มี Server ไม่ต้อง Sign in
 
-![Workflow](docs/QC_WORKFLOW.svg)
+## ใช้งาน
 
-## คู่มือ
+- **Drag & drop**: ลากไฟล์หรือโฟลเดอร์มาวางในหน้าต่าง แอปจะตรวจไฟล์เหล่านั้นครั้งเดียว (โฟลเดอร์ = ทุกไฟล์ข้างในรวมโฟลเดอร์ย่อย)
+- **Add folder**: เปิด Auto check ให้โฟลเดอร์นั้น แอปสแกนตามรอบเวลาและตรวจไฟล์ใหม่หรือไฟล์ที่ถูกแก้ไขให้เอง โดยรอให้ไฟล์ copy เสร็จก่อน Auto check ทำงานเฉพาะโฟลเดอร์ที่ Add ไว้เท่านั้น
+- ผลตรวจมี 4 แบบ: **ผ่าน** · **ผ่าน (มีข้อเตือน)** · **ไม่ผ่าน** · **ตรวจไม่สำเร็จ**
+- หน้าผลตรวจ: Preview พร้อมกระโดดไปจุดที่พบปัญหา (ปุ่ม J / K) · ภาพนิ่งของแต่ละจุด · กราฟ Loudness และกราฟความสว่าง/การเคลื่อนไหว · เลือกฟังเสียงทีละ channel · Export คลิปของจุดที่พบ · Export รายงาน HTML / CSV / JSON
+- ไฟล์ต้นฉบับถูกเปิดอ่านอย่างเดียว ไม่ถูกย้ายหรือแก้ไข
 
-| คู่มือ | สำหรับ |
-|---|---|
-| [ติดตั้งบน macOS](docs/manuals/INSTALL_MACOS.md) · [ติดตั้งบน Windows](docs/manuals/INSTALL_WINDOWS.md) | IT / Administrator / ผู้ใช้: Web Server, Desktop App, แอป Standalone |
-| [User Manual](docs/manuals/USER_MANUAL.md) | ผู้ใช้ทุกคน: ตรวจไฟล์ อ่านผล จัดการงานที่ไม่ผ่าน ใช้แอป Standalone |
-| [Setting Manual](docs/manuals/SETTINGS_MANUAL.md) | Supervisor / Administrator: ตั้งค่าทุกหน้าจอ |
-| [Migrate Manual](docs/manuals/MIGRATE_MANUAL.md) | IT / Administrator: อัปเกรด ย้ายเครื่อง สำรอง / กู้คืน ย้อนเวอร์ชัน |
+## สิ่งที่ตรวจ
 
-เริ่มที่ [docs/manuals/README.md](docs/manuals/README.md) ถ้ายังไม่แน่ใจว่าต้องติดตั้งส่วนไหน
+ทุกหัวข้อตั้งระดับได้ว่า **ไม่ผ่าน** / **เตือน** / **ปิด** และปรับ threshold ได้ทุกค่า
 
-## เอกสาร
+| สัญญาณภาพ | สัญญาณเสียง (ทุกชุดเสียง) | ไฟล์ |
+|---|---|---|
+| จอดำ (Black) | Integrated Loudness เทียบเป้า ± tolerance | ถอดรหัสผิดพลาด (ไฟล์เสีย) |
+| ภาพค้าง (Freeze) | Short-term (3 s) สูงสุด / เกินเกณฑ์ | ความยาวภาพ/เสียงไม่เท่ากัน |
+| เฟรมกระตุก (เฟรมซ้ำสั้นๆ กลางภาพเคลื่อนไหว) | Momentary (400 ms) สูงสุด / เกินเกณฑ์ | สเปกไฟล์: container, codec, ขนาด, fps, scan, pixel format, bit depth, sample rate, จำนวน stream / channel, ความยาว |
+| เฟรมซ้ำเป็นจังหวะ (pulldown / แปลง frame rate) | True Peak (oversample 4×) พร้อมตำแหน่งที่เกิน | |
+| เฟรมหาย / timestamp กระโดดหรือย้อน | Loudness Range (LRA) | |
+| สัญญาณเกินช่วง Broadcast (Luma/Chroma) | เสียงเงียบ · ทั้ง track ไม่มีเสียง · channel ไม่มีเสียง | |
+| ภาพแตก / noise (temporal outlier) | เสียงขาดสั้นๆ (dropout) | |
+| ภาพกะพริบถี่ (Flash, แนวทาง ITU-R BT.1702) | เสียงแตก (clipping) · DC offset | |
+| Field order ที่ประกาศไม่ตรงกับภาพจริง | เฟสกลับ (L/R correlation) | |
 
-| เอกสาร | เนื้อหา |
-|---|---|
-| [docs/TUTORIAL.md](docs/TUTORIAL.md) | **เริ่มต้นใช้งาน** ทีละขั้น: ตรวจไฟล์แรก, อ่านผล, ตั้งกฎ Pass/Fail, เขียน Metadata Rule |
-| [docs/STANDALONE.md](docs/STANDALONE.md) | แอป **Standalone** (ตรวจไฟล์บนเครื่องผู้ใช้), หน้าดาวน์โหลด `/download`, การอัปเดต, การ build และเผยแพร่ |
-| [docs/INSTALL.md](docs/INSTALL.md) | ติดตั้ง, ตั้งค่าครั้งแรก, รันเป็น service, ความปลอดภัย, อัปเกรด |
-| [docs/USAGE.md](docs/USAGE.md) | คู่มือใช้งานทุกหน้าและทุก role |
-| [docs/INTEGRATION.md](docs/INTEGRATION.md) | Watch folder, REST API, รูปแบบรายงาน, Google Sign-In, การทดสอบ |
-| [docs/CONFIG.md](docs/CONFIG.md) | ค่า Settings ทุกตัว, Presets, Rules, ENV, สิทธิ์, API routes (สร้างอัตโนมัติจากโค้ด) |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Diagram ระบบ, Lifecycle งาน, การตัดสิน Verdict, วิธีเพิ่มค่า Setting / หัวข้อตรวจใหม่ |
-| [docs/QC_WORKFLOW.excalidraw](docs/QC_WORKFLOW.excalidraw) | Workflow แบบแก้ไขได้ (excalidraw.com) |
+การวัด Loudness ใช้ฟิลเตอร์ ebur128 ของ FFmpeg ตาม ITU-R BS.1770-4 / EBU R128 ค่าที่ได้ตรงกับมิเตอร์ของ FFmpeg (มีเทสต์ยืนยัน)
+ทั้งภาพและเสียงทุกชุดวิเคราะห์ใน ffmpeg รอบเดียว อ่านไฟล์ครั้งเดียว
 
-## โครงสร้างโฟลเดอร์
+## Settings
 
-```
-dev/
-├── qcsuite/
-│   ├── settings/     parameters.py (★ ค่าทุกตัวอยู่ที่นี่) · config.py · presets.py
-│   ├── engine/       analyzer · loudness · phase · error_shots · metadata (ffprobe) · metadata_rules
-│   │                 qc_rules (★ ตัดสิน Verdict ที่เดียว) · jsonsafe
-│   ├── services/     qc_manager · loop_monitor · analytics · maintenance · uploads
-│   ├── auth/         db (SQLite) · service · permissions · google
-│   └── web/          app · security · routes_qc / routes_auth / routes_admin / routes_system · static · templates
-├── config/           config.yaml · metadata_rules.yaml
-├── data/             input · output · passed · failed (+ _replaced) · error_shots · state   (ไม่อยู่ใน git)
-├── docs/             คู่มือ + Workflow (.excalidraw / .svg)
-├── tests/            pytest (ทุก endpoint × ทุก role, Settings, Metadata, Analytics …) + สคริปต์ทดสอบไฟล์จริง
-└── tools/            gen_docs.py · gen_workflow_excalidraw.py · seed_role_users.py
-```
+- **Profile** = ชุดเกณฑ์ตรวจ มีได้หลายชุด สร้างจาก Preset (EBU R128, EBU R128 s1, ATSC A/85, ARIB TR-B32, Streaming -14, Podcast -16, เข้มงวด) ทำสำเนา / เปลี่ยนชื่อ / คืนค่า / Import / Export เป็นไฟล์ .json ได้
+- โฟลเดอร์ Auto check แต่ละโฟลเดอร์เลือก Profile ของตัวเองได้
+- ค่าของโปรแกรม: รอบสแกน, รวมโฟลเดอร์ย่อย, รอไฟล์นิ่ง, นามสกุลไฟล์, คำที่ไม่ตรวจ, จำนวนไฟล์ที่ตรวจพร้อมกัน, ลำดับคิว, รายงานอัตโนมัติ, Export คลิป, การแจ้งเตือน, ธีม / สี / ขนาดตัวอักษร / รูปแบบเวลา
+- ไม่มีระบบผู้ใช้หรือสิทธิ์ ทุกค่าบันทึกอัตโนมัติ เพิ่มค่าใหม่ได้ที่ `lumaloud/settings.py` (หน้า Settings สร้างฟอร์มจาก schema เอง)
 
-## สิทธิ์โดยย่อ
-
-| | Administrator | QC Supervisor | QC Operator | Viewer |
-|---|:-:|:-:|:-:|:-:|
-| ดูผล / Analytics / ค่าส่วนตัว | ✅ | ✅ | ✅ | ✅ |
-| สั่งตรวจ, **Update** งาน Failed | ✅ | ✅ | ✅ | |
-| ยกเลิกงานคนอื่น, สลับ Manual/Auto, แก้ค่ากลาง + กฎ Pass/Fail (Tier 2) | ✅ | ✅ | | |
-| **Force** → passed, ค่าขั้นสูง / Path / Metadata Rule (Tier 1) / Cache, จัดการผู้ใช้ | ✅ | | | |
-
-ตารางสิทธิ์ครบทุกตัวดูได้ที่ [docs/CONFIG.md](docs/CONFIG.md#สิทธิ์ของกลุ่มเริ่มต้น)
-
-## ทดสอบ
+## พัฒนา
 
 ```bash
-.venv/bin/python -m pytest tests/ -q --ignore=tests/test_e2e_api.py --ignore=tests/test_lufs_shots.py --ignore=tests/test_presets_real.py
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # ต้องมี ffmpeg ในเครื่อง
+.venv/bin/python -m lumaloud                 # เปิดแอป (--debug = เปิด DevTools)
+.venv/bin/python -m pytest tests/ -q        # ทดสอบ (สร้างไฟล์ทดสอบที่มีปัญหาตามเวลาที่กำหนดด้วย ffmpeg)
+```
+
+Build ตัวติดตั้ง (บน OS ปลายทาง): `pip install -r requirements-build.txt` แล้ว `python packaging/build.py` ได้ `dist/Lumaloud-<เวอร์ชัน>-macOS-<arch>.dmg` หรือ `dist/Lumaloud-<เวอร์ชัน>-Windows-x64-Setup.exe` (มี ffmpeg ในตัว) · push tag `v*` ให้ GitHub Actions build ทั้งสอง OS
+
+ข้อมูลของแอปอยู่ที่ `~/Library/Application Support/Lumaloud` (macOS) หรือ `%APPDATA%\Lumaloud` (Windows) ตั้งที่อื่นได้ด้วย `LUMALOUD_HOME`
+
+## โครงสร้าง
+
+```
+lumaloud/
+├── app.py          หน้าต่างแอป (pywebview) · เมนู · ลากไฟล์มาวาง · ถามก่อนปิดถ้ายังตรวจอยู่ · --self-test
+├── api.py          คำสั่งที่หน้าจอเรียกผ่าน bridge ของ pywebview (ไม่มี HTTP server / ไม่เปิด port)
+├── settings.py     schema ของทุกค่า · Preset · Profile
+├── jobs.py         คิวตรวจ (ตรวจพร้อมกันหลายไฟล์ · หยุดคิว · ตรวจต่อหลังเปิดแอปใหม่)
+├── watcher.py      Auto check ของโฟลเดอร์ที่ Add ไว้
+├── store.py        ผลตรวจ / ประวัติ / โฟลเดอร์
+├── media.py        Preview · ภาพนิ่ง · Export คลิป
+├── export.py       รายงาน HTML / CSV / JSON
+├── engine/         probe · video · audio · spec · analyze (ffmpeg + ffprobe เท่านั้น)
+└── static/         หน้าจอในหน้าต่างแอป โหลดจากไฟล์ในตัวแอป · ฟอนต์ Anuphan / Unbounded / JetBrains Mono · ไอคอน Phosphor
+packaging/          PyInstaller spec · build.py · fetch_ffmpeg.py · Inno Setup (Windows)
+tests/              engine (ตรวจจับตรงเวลา, Loudness ตรงกับมิเตอร์) · settings · คิว · Auto check · bridge
 ```

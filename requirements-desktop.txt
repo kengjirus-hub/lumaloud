@@ -1,8 +1,0 @@
-# Desktop App (python -m qcsuite.desktop) — ติดตั้งเพิ่มจาก requirements.txt
-#   macOS  : ใช้ WKWebView ของระบบ (pywebview ติดตั้ง pyobjc ให้อัตโนมัติ)
-#   Windows: ใช้ Microsoft Edge WebView2 (มีใน Windows 10/11 รุ่นปัจจุบัน) — pywebview ติดตั้ง pythonnet ให้
--r requirements.txt
-pywebview>=5.0      # หน้าต่างแอป (ทดสอบ 6.2.1)
-keyring>=24         # เก็บ Node Token ใน macOS Keychain / Windows Credential Manager (ทดสอบ 25.7.0)
-pystray>=0.19; sys_platform == "win32"    # ไอคอนที่ System Tray (Windows เท่านั้น)
-Pillow>=10; sys_platform == "win32"       # รูปไอคอนของ tray

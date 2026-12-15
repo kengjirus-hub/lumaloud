@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="th" data-theme="dark" data-accent="lime">
+<head>
+<meta charset="utf-8">
+<title>Lumaloud</title>
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="vendor/fonts/fonts.css">
+<link rel="stylesheet" href="vendor/phosphor/regular.css">
+<link rel="stylesheet" href="vendor/phosphor/bold.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <img src="img/app-icon.png" alt="">
+      <div><b>Lumaloud</b><small id="appVersion"></small></div>
+    </div>
+    <nav class="nav">
+      <a href="#home" data-view="home"><i class="ph-bold ph-scan"></i><span>ตรวจไฟล์</span><em id="navQueue" hidden></em></a>
+      <a href="#folders" data-view="folders"><i class="ph-bold ph-folder-simple-star"></i><span>Auto check</span><em id="navFolders" hidden></em></a>
+      <a href="#history" data-view="history"><i class="ph-bold ph-clock-counter-clockwise"></i><span>ประวัติ</span></a>
+      <a href="#settings" data-view="settings"><i class="ph-bold ph-gear-six"></i><span>ตั้งค่า</span></a>
+    </nav>
+    <div class="side-foot">
+      <label class="profile-pick" title="Profile เกณฑ์ตรวจที่ใช้กับไฟล์ที่ลากมาวาง">
+        <span>Profile ที่ใช้ตรวจ</span>
+        <select id="profileQuick"></select>
+      </label>
+      <div class="tally">
+        <div class="pass"><b id="stPass">0</b><span>ผ่าน</span></div>
+        <div class="warn"><b id="stWarn">0</b><span>เตือน</span></div>
+        <div class="fail"><b id="stFail">0</b><span>ไม่ผ่าน</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ================================================================ HOME -->
+    <section class="view" id="view-home">
+      <header class="head">
+        <div>
+          <h1>ตรวจไฟล์ <span class="wave">✦</span></h1>
+          <p class="sub">ภาพ + เสียง ครบในรอบเดียว · Black · Freeze · Stutter · Loudness · True Peak และอื่นๆ</p>
+        </div>
+      </header>
+
+      <div class="drop" id="drop">
+        <div class="drop-art"><i class="ph-bold ph-upload-simple"></i></div>
+        <h2>ลากไฟล์ หรือโฟลเดอร์มาวางตรงนี้</h2>
+        <p>ตรวจทันทีครั้งเดียว · รองรับ MXF, MOV, MP4, MKV, TS, WAV และอื่นๆ</p>
+        <div class="drop-actions">
+          <button class="btn" id="btnPickFiles"><i class="ph-bold ph-files"></i>เลือกไฟล์</button>
+          <button class="btn primary" id="btnAddFolder"><i class="ph-bold ph-folder-plus"></i>Add folder · Auto check</button>
+        </div>
+        <p class="hint"><i class="ph ph-info"></i> <b>Add folder</b> = เปิด Auto check ตรวจไฟล์ใหม่ในโฟลเดอร์ให้อัตโนมัติตลอด · ลากมาวาง = ตรวจครั้งเดียว</p>
+        <div class="drop-over"><i class="ph-bold ph-sparkle"></i><b>ปล่อยเลย!</b></div>
+      </div>
+
+      <div class="bar">
+        <h3>คิว <span class="muted" id="queueInfo"></span></h3>
+        <div class="bar-actions">
+          <button class="btn sm ghost" id="btnPause"><i class="ph-bold ph-pause"></i><span>หยุดคิว</span></button>
+          <button class="btn sm ghost" id="btnCancelAll"><i class="ph-bold ph-stop"></i>ยกเลิกทั้งหมด</button>
+          <button class="btn sm ghost" id="btnClear"><i class="ph-bold ph-broom"></i>ล้างที่เสร็จแล้ว</button>
+        </div>
+      </div>
+      <div class="jobs" id="jobs"></div>
+      <div class="empty" id="jobsEmpty">
+        <i class="ph ph-queue"></i>
+        <p>ยังไม่มีไฟล์ในคิว — ลากไฟล์มาวางด้านบนได้เลย</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ FOLDERS -->
+    <section class="view" id="view-folders" hidden>
+      <header class="head">
+        <div>
+          <h1>Auto check</h1>
+          <p class="sub">โฟลเดอร์ที่ Add ไว้จะถูกสแกนอัตโนมัติ ไฟล์ใหม่ (หรือถูกแก้ไข) จะเข้าคิวตรวจเอง</p>
+        </div>
+        <button class="btn primary" id="btnAddFolder2"><i class="ph-bold ph-folder-plus"></i>Add folder</button>
+      </header>
+      <div class="folders" id="folders"></div>
+      <div class="empty" id="foldersEmpty">
+        <i class="ph ph-folder-simple-star"></i>
+        <p>ยังไม่มีโฟลเดอร์ — กด <b>Add folder</b> แล้วเลือกโฟลเดอร์ที่ต้องการให้ตรวจอัตโนมัติ</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ HISTORY -->
+    <section class="view" id="view-history" hidden>
+      <header class="head">
+        <div>
+          <h1>ประวัติ</h1>
+          <p class="sub" id="historyInfo"></p>
+        </div>
+      </header>
+      <div class="filters">
+        <label class="search"><i class="ph ph-magnifying-glass"></i><input id="hq" placeholder="ค้นหาชื่อไฟล์ / path"></label>
+        <div class="chips" id="hverdict">
+          <button data-v="" class="on">ทั้งหมด</button>
+          <button data-v="fail">ไม่ผ่าน</button>
+          <button data-v="warn">เตือน</button>
+          <button data-v="pass">ผ่าน</button>
+          <button data-v="error">ตรวจไม่สำเร็จ</button>
+        </div>
+        <button class="btn sm ghost danger" id="btnHistDelete" hidden><i class="ph-bold ph-trash"></i>ลบที่เลือก</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="historyTable">
+          <thead><tr><th class="ck"><input type="checkbox" id="hAll"></th><th>ผล</th><th>ไฟล์</th><th>ความยาว</th><th>พบ</th><th>Profile</th><th>ตรวจเมื่อ</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty" id="historyEmpty" hidden><i class="ph ph-clock-counter-clockwise"></i><p>ยังไม่มีประวัติการตรวจ</p></div>
+    </section>
+
+    <!-- ================================================================ REPORT -->
+    <section class="view" id="view-report" hidden></section>
+
+    <!-- ================================================================ SETTINGS -->
+    <section class="view" id="view-settings" hidden>
+      <header class="head">
+        <div>
+          <h1>ตั้งค่า</h1>
+          <p class="sub">ทุกค่าบันทึกอัตโนมัติ · เกณฑ์ตรวจแยกเป็น Profile สลับ / Import / Export ได้</p>
+        </div>
+        <label class="switch-row"><input type="checkbox" id="showAdvanced"><span class="switch"></span>แสดงค่าขั้นสูง</label>
+      </header>
+      <div class="settings">
+        <nav class="snav" id="snav"></nav>
+        <div class="spanel" id="spanel"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden><div class="modal-card" id="modalCard"></div></div>
+<script src="app.js"></script>
+</body>
+</html>

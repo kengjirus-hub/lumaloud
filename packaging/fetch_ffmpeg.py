@@ -64,7 +64,7 @@ def fetch(url: str, sha: str, cache: Path) -> bytes:
     if f.exists() and hashlib.sha256(f.read_bytes()).hexdigest() == sha:
         return f.read_bytes()
     print(f"download {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "qcsuite-build"})
+    req = urllib.request.Request(url, headers={"User-Agent": "lumaloud-build"})
     ctx = None
     try:                     # Python จาก python.org บน macOS ไม่มีชุด CA ของระบบ -> ใช้ certifi (มากับ requests)
         import certifi

@@ -3,8 +3,8 @@
   python packaging/make_icons.py <out_dir>
 
 ได้: <out_dir>/icon.png (1024) · icon.icns (macOS, ครบ 16–1024) · icon.ico (Windows, 16–256)
-     qcsuite/desktop/assets/app_icon.png / .ico   — Dock / แถบงาน / ถาดระบบ ตอนแอปทำงาน
-     qcsuite/web/static/img/                       — favicon + โลโก้ในหน้าเว็บ
+     lumaloud/assets/app_icon.png / .ico           — Dock / แถบงาน ตอนแอปทำงาน
+     lumaloud/static/img/                           — favicon + โลโก้ในหน้าจอ
 """
 import sys
 from pathlib import Path
@@ -16,33 +16,32 @@ S = 1024
 
 
 def draw(size: int = S) -> Image.Image:
+    """Lumaloud: พื้นมืดมุมมน + วงกลมแสง (Luma) + แท่งคลื่นเสียง (Loud) สี Lime -> Cyan"""
     k = size / S
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    # พื้นหลังไล่สี cyan -> violet ในกรอบมุมมน (ขอบเว้นตามแนวทางไอคอน macOS)
-    grad = Image.new("RGBA", (size, size))
-    top, bot = (6, 182, 212), (139, 92, 246)
-    gd = ImageDraw.Draw(grad)
-    for y in range(size):
-        t = y / (size - 1)
-        gd.line([(0, y), (size, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bot)) + (255,))
-    mask = Image.new("L", (size, size), 0)
     m = int(100 * k)
-    ImageDraw.Draw(mask).rounded_rectangle([m, m, size - m, size - m], radius=int(185 * k), fill=255)
-    img.paste(grad, (0, 0), mask)
-    d = ImageDraw.Draw(img)
-    white = (255, 255, 255, 255)
-    cx, cy = size // 2, int(560 * k)
-    # คลื่นสัญญาณ (broadcast) 2 วง
-    for r, w in ((300, 58), (190, 58)):
-        r, w = int(r * k), int(w * k)
-        d.arc([cx - r, cy - r, cx + r, cy + r], start=205, end=335, fill=white, width=w)
-    # เสาอากาศ
-    d.ellipse([cx - int(52 * k), cy - int(52 * k), cx + int(52 * k), cy + int(52 * k)], fill=white)
-    d.rounded_rectangle([cx - int(22 * k), cy, cx + int(22 * k), int(800 * k)], radius=int(22 * k), fill=white)
-    # เครื่องหมายถูก (QC ผ่าน)
-    g = (16, 185, 129, 255)
-    pts = [(int(x * k), int(y * k)) for x, y in ((640, 760), (705, 825), (830, 690))]
-    d.line(pts, fill=g, width=int(64 * k), joint="curve")
+    mask = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([m, m, size - m, size - m], radius=int(200 * k), fill=255)
+    bg = Image.new("RGBA", (size, size), (18, 18, 24, 255))
+    img.paste(bg, (0, 0), mask)
+    # สีไล่ lime -> cyan ตามแนวนอน ใช้กับรูปทรงทั้งหมด
+    grad = Image.new("RGBA", (size, size))
+    gd = ImageDraw.Draw(grad)
+    c0, c1 = (198, 244, 50), (63, 224, 208)
+    for x in range(size):
+        t = x / (size - 1)
+        gd.line([(x, 0), (x, size)], fill=tuple(int(a + (b - a) * t) for a, b in zip(c0, c1)) + (255,))
+    shape = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(shape)
+    cy = size // 2
+    r = int(118 * k)
+    d.ellipse([int(300 * k) - r, cy - r, int(300 * k) + r, cy + r], fill=255)        # Luma
+    bw = int(58 * k)
+    for i, h in enumerate((190, 330, 240, 400, 170)):                                 # Loud
+        x = int((468 + i * 92) * k)
+        hh = int(h * k) // 2
+        d.rounded_rectangle([x, cy - hh, x + bw, cy + hh], radius=bw // 2, fill=255)
+    img.paste(grad, (0, 0), shape)
     return img
 
 
@@ -74,15 +73,14 @@ def main(out: Path) -> None:
     icns(big, out)
     big.save(out / "icon.ico", sizes=ICO_SIZES)
     # ไอคอนที่แอปใช้ตอนรัน: Dock / แถบงาน / ถาดระบบ (รันจาก source ก็มีไอคอน)
-    assets = ROOT / "qcsuite" / "desktop" / "assets"
+    assets = ROOT / "lumaloud" / "assets"
     assets.mkdir(parents=True, exist_ok=True)
     big.resize((512, 512), Image.LANCZOS).save(assets / "app_icon.png")
     big.save(assets / "app_icon.ico", sizes=ICO_SIZES)
-    # หน้าเว็บ: favicon + โลโก้ในหน้า login / header
-    img = ROOT / "qcsuite" / "web" / "static" / "img"
+    # หน้าจอแอป: favicon + โลโก้ใน sidebar
+    img = ROOT / "lumaloud" / "static" / "img"
     img.mkdir(parents=True, exist_ok=True)
     big.resize((256, 256), Image.LANCZOS).save(img / "app-icon.png")
-    big.resize((180, 180), Image.LANCZOS).save(img / "apple-touch-icon.png")
     big.resize((64, 64), Image.LANCZOS).save(img / "favicon.png")
     big.save(img / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     print(f"icons -> {out}")

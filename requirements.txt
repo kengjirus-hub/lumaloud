@@ -1,13 +1,7 @@
-# Broadcast Media QC Suite — Python dependencies
-# ต้องติดตั้ง FFmpeg ก่อน:  macOS: brew install ffmpeg pkg-config | Linux: apt install ffmpeg | Windows: choco install ffmpeg
-# PyAV มี wheel สำเร็จรูปแล้ว (ทดสอบ Python 3.14 + av 19) — ถ้าต้อง build เอง: brew install pkg-config แล้ว pip install --no-binary av av
-
-av>=12.0.0          # PyAV — decode MXF / ebur128 loudness
-numpy>=1.20.0
-Flask>=2.0.0        # Web dashboard + auth (Werkzeug: password hashing)
-PyYAML>=5.4         # config/config.yaml
-requests>=2.26.0    # Google OAuth token exchange
-tqdm>=4.60.0        # progress bar (CLI)
-
+# Lumaloud — Python dependencies (Python 3.10+)
+# ต้องมี FFmpeg (ffmpeg + ffprobe) — ตอนพัฒนา: macOS `brew install ffmpeg` · Windows `choco install ffmpeg`
+# (แอปที่ build แล้วมี ffmpeg ในตัว: packaging/fetch_ffmpeg.py)
+Flask>=3.0         # API ภายในเครื่อง (127.0.0.1) ให้หน้าจอในหน้าต่างแอป
+pywebview>=5.0     # หน้าต่างแอป: macOS WKWebView · Windows Edge WebView2 (ทดสอบ 6.2.1)
 # dev / test
 pytest>=7.0

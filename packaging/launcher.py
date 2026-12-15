@@ -1,7 +1,7 @@
-"""จุดเริ่มของแอปที่ build ด้วย PyInstaller (QC Suite.app / QCSuite.exe)"""
+"""จุดเริ่มของแอปที่ build ด้วย PyInstaller (Lumaloud.app / Lumaloud.exe)"""
 import multiprocessing
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    from qcsuite.desktop.app import run
+    from lumaloud.app import run
     run()
