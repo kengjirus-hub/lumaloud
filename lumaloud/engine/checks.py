@@ -1,8 +1,9 @@
-"""หัวข้อตรวจทั้งหมด + ตัวช่วยสร้างรายการที่พบ (finding)
+"""หัวข้อการตรวจจับเหตุการณ์ทั้งหมด + ตัวช่วยสร้างรายการเหตุการณ์ที่พบ (finding)
 
-finding = {check, category, title, level, start, end, where, detail, value}
-  level  : fail (ไม่ผ่าน) · warn (เตือน) — ตั้งได้ต่อหัวข้อใน Settings (off = ไม่ตรวจ / ไม่นับ)
+finding = {check, category, title, start, end, where, detail, value}
   start / end : วินาทีจากต้นไฟล์ (None = ทั้งไฟล์)
+แต่ละหัวข้อเปิด / ปิดได้ใน Settings (<check>_on) · ไม่มีการตัดสินผ่าน / ไม่ผ่าน
+ค่าที่เทียบกับมาตรฐานปลายทาง (Loudness, ช่วงสัญญาณภาพ) อยู่ใน compat.py
 """
 from __future__ import annotations
 
@@ -15,15 +16,9 @@ CHECKS: Dict[str, Tuple[str, str]] = {
     "stutter": ("video", "เฟรมกระตุก (เฟรมซ้ำ)"),
     "cadence": ("video", "เฟรมซ้ำเป็นจังหวะ (Cadence / Pulldown)"),
     "frame_gap": ("video", "เฟรมหาย (Timestamp gap)"),
-    "brng": ("video", "สัญญาณเกินช่วง Broadcast"),
     "flash": ("video", "ภาพกะพริบถี่ (Flash)"),
     "glitch": ("video", "ภาพแตก / Noise"),
     "field_order": ("video", "Field order ไม่ตรง"),
-    "integrated": ("audio", "Integrated Loudness"),
-    "true_peak": ("audio", "True Peak เกิน"),
-    "short_term": ("audio", "Short-term เกิน"),
-    "momentary": ("audio", "Momentary เกิน"),
-    "lra": ("audio", "Loudness Range (LRA)"),
     "silence": ("audio", "เสียงเงียบ"),
     "silent_program": ("audio", "ทั้ง Track ไม่มีเสียง"),
     "silent_channel": ("audio", "Channel ไม่มีเสียง"),
@@ -33,21 +28,19 @@ CHECKS: Dict[str, Tuple[str, str]] = {
     "dc_offset": ("audio", "DC Offset"),
     "decode_error": ("file", "ถอดรหัสผิดพลาด (ไฟล์เสีย)"),
     "duration_mismatch": ("file", "ความยาวภาพ/เสียงไม่เท่ากัน"),
-    "spec": ("file", "สเปกไฟล์ไม่ตรง"),
 }
 
-LEVELS = ("fail", "warn", "off")
 MAX_PER_CHECK = 300          # เก็บรายการต่อหัวข้อสูงสุดเท่านี้ (นับจำนวนจริงไว้ใน summary)
 
 
-def level_key(check: str) -> str:
-    return f"{check}_level"
+def on_key(check: str) -> str:
+    return f"{check}_on"
 
 
 def finding(check: str, start: Optional[float] = None, end: Optional[float] = None, detail: str = "",
             where: str = "", value: Any = None) -> Dict[str, Any]:
     cat, title = CHECKS[check]
-    return {"check": check, "category": cat, "title": title, "level": None,
+    return {"check": check, "category": cat, "title": title,
             "start": None if start is None else round(float(start), 3),
             "end": None if end is None else round(float(end), 3),
             "where": where, "detail": detail, "value": value}

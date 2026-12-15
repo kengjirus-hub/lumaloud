@@ -1,6 +1,6 @@
 """
-คิวตรวจไฟล์ — ตรวจพร้อมกัน N ไฟล์ (Settings: workers · 0 = อัตโนมัติ) · หยุดคิวชั่วคราวได้
-ไฟล์ต้นฉบับถูกเปิดอ่านอย่างเดียว · งานที่ยังไม่เสร็จตอนปิดโปรแกรมจะตรวจต่อเมื่อเปิดใหม่
+คิววิเคราะห์ไฟล์ — วิเคราะห์พร้อมกัน N ไฟล์ (Settings: workers · 0 = อัตโนมัติ) · หยุดคิวชั่วคราวได้
+ไฟล์ต้นฉบับถูกเปิดอ่านอย่างเดียว · งานที่ยังไม่เสร็จตอนปิดโปรแกรมจะวิเคราะห์ต่อเมื่อเปิดใหม่
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 ACTIVE = ("queued", "running")
 FINISHED = ("done", "error", "cancelled")
 PUBLIC = ("id", "path", "name", "size", "mtime", "status", "progress", "stage", "created_at", "started_at", "finished_at",
-          "source", "folder_id", "profile", "profile_name", "report_id", "verdict", "error", "fails", "warns", "eta")
+          "source", "folder_id", "profile", "profile_name", "report_id", "error", "events", "compat", "eta")
 KEEP_FINISHED = 300
 
 
@@ -87,8 +87,8 @@ class Queue:
                 j = {"id": jid, "path": p, "name": os.path.basename(p), "size": size, "mtime": mtime,
                      "status": "queued", "progress": 0.0, "stage": "รอคิว", "created_at": time.time(),
                      "started_at": None, "finished_at": None, "source": source, "folder_id": folder_id,
-                     "profile": profile or None, "profile_name": None, "report_id": None, "verdict": None,
-                     "error": None, "fails": 0, "warns": 0, "eta": None, "cancel": threading.Event()}
+                     "profile": profile or None, "profile_name": None, "report_id": None,
+                     "error": None, "events": None, "compat": None, "eta": None, "cancel": threading.Event()}
                 self.jobs[jid] = j
                 self.order.append(jid)
                 added.append(self._public(j))
@@ -209,7 +209,7 @@ class Queue:
                     jid = None if self.paused else self._next_locked()
                     if jid:
                         j = self.jobs[jid]
-                        j.update(status="running", started_at=time.time(), stage="เริ่มตรวจ", progress=0.0)
+                        j.update(status="running", started_at=time.time(), stage="เริ่มวิเคราะห์", progress=0.0)
                         self._save_locked()
                         break
                     self.wake.wait(1.0)
@@ -263,22 +263,22 @@ class Queue:
             return
         except (ProbeError, RuntimeError, OSError, ValueError) as e:
             status, err = "error", str(e)
-            log.warning("ตรวจไม่สำเร็จ %s: %s", j["path"], e)
-        except Exception as e:      # บั๊กที่ไม่คาดคิด: ไม่ให้ worker ตาย และบันทึกผลว่าตรวจไม่สำเร็จ
+            log.warning("วิเคราะห์ไม่สำเร็จ %s: %s", j["path"], e)
+        except Exception as e:      # บั๊กที่ไม่คาดคิด: ไม่ให้ worker ตาย และบันทึกผลว่าวิเคราะห์ไม่สำเร็จ
             status, err = "error", f"{type(e).__name__}: {e}"
             log.exception("analyze %s", j["path"])
         if report is None:
-            report = {**base, "verdict": "error", "error": err, "findings": [], "summary": [], "counts": {},
+            report = {**base, "error": err, "findings": [], "summary": [], "counts": {}, "compat": [],
                       "checked_at": time.time(), "elapsed": round(time.time() - t0, 2)}
         try:
             summ = self.store.save_report(report, int(self.settings.app()["history_keep"]))
         except OSError as e:
-            log.error("บันทึกผลตรวจไม่ได้: %s", e)
+            log.error("บันทึกผลวิเคราะห์ไม่ได้: %s", e)
             summ = self.store.summary(report)
         with self.lock:
-            j.update(status=status, error=err, finished_at=time.time(), report_id=rid, verdict=report["verdict"],
-                     fails=summ["fails"], warns=summ["warns"], progress=1.0, eta=None,
-                     stage="เสร็จสิ้น" if status == "done" else "ตรวจไม่สำเร็จ")
+            j.update(status=status, error=err, finished_at=time.time(), report_id=rid,
+                     events=summ["events"], compat=summ["compat"], progress=1.0, eta=None,
+                     stage="เสร็จสิ้น" if status == "done" else "วิเคราะห์ไม่สำเร็จ")
             self._save_locked()
         if self.on_finish:
             try:

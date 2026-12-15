@@ -2,8 +2,9 @@
 ค่าตั้งทั้งหมดของแอป — หน้า Settings สร้างฟอร์มจาก schema ในไฟล์นี้ (เพิ่มค่าใหม่ = เพิ่ม Param 1 บรรทัด)
 
 แบ่งเป็น 2 ส่วน
-  Profile  = เกณฑ์ตรวจ (ทุกหัวข้อ: เปิด/ปิด + ระดับ Fail / Warn + ค่า threshold ทุกตัว)
-             มีหลาย Profile สลับได้ · สร้างจาก Preset มาตรฐาน · Import / Export เป็นไฟล์ .json
+  Profile  = ค่าการวิเคราะห์ (ทุกหัวข้อการตรวจจับ: เปิด/ปิด + ความไว / ระยะเวลาขั้นต่ำ)
+             มีหลาย Profile สลับได้ · Import / Export เป็นไฟล์ .json
+             ไม่มีเกณฑ์ผ่าน / ไม่ผ่าน — มาตรฐานปลายทาง (Loudness ฯลฯ) อยู่ใน engine/compat.py และแสดงทุกมาตรฐานพร้อมกัน
   App      = ค่าของโปรแกรม (โฟลเดอร์ Auto check, ความเร็ว, การแจ้งเตือน, Export, หน้าตา)
 
 ไม่มีระบบผู้ใช้ / สิทธิ์ — ทุกค่าแก้ได้จากหน้า Settings
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .engine.checks import CHECKS, LEVELS
+from .engine.checks import CHECKS, on_key
 
 
 @dataclass
@@ -28,7 +29,7 @@ class Param:
     key: str
     group: str
     label: str
-    kind: str                     # number | int | bool | select | level | text | path
+    kind: str                     # number | int | bool | check (= bool ของหัวข้อตรวจจับ) | select | text | path
     default: Any
     help: str = ""
     unit: str = ""
@@ -50,12 +51,12 @@ class Param:
             if self.max is not None:
                 x = min(self.max, x)
             return int(round(x)) if self.kind == "int" else round(x, 4)
-        if self.kind == "bool":
+        if self.kind in ("bool", "check"):
             if isinstance(v, str):
                 return v.strip().lower() in ("1", "true", "yes", "on")
             return bool(v)
-        if self.kind in ("select", "level"):
-            opts = [o[0] for o in self.options] if self.kind == "select" else list(LEVELS)
+        if self.kind == "select":
+            opts = [o[0] for o in self.options]
             v = str(v)
             if v not in opts:
                 raise ValueError(f"ต้องเป็นหนึ่งใน {', '.join(opts)}")
@@ -76,22 +77,20 @@ class Param:
         return d
 
 
-def L(check: str, default: str, help: str = "") -> Param:
-    """ระดับของหัวข้อตรวจ: fail / warn / off"""
-    return Param(f"{check}_level", "", CHECKS[check][1], "level", default, help)
+def L(check: str, help: str = "", default: bool = True) -> Param:
+    """เปิด / ปิด การตรวจจับหัวข้อนี้"""
+    return Param(on_key(check), "", CHECKS[check][1], "check", default, help)
 
 
-# ---------------------------------------------------------------------- กลุ่มของ Profile (เกณฑ์ตรวจ)
+# ---------------------------------------------------------------------- กลุ่มของ Profile (ค่าการวิเคราะห์)
 PROFILE_GROUPS: List[Tuple[str, str, str, str]] = [
     # (id, ชื่อ, ไอคอน phosphor, คำอธิบาย)
     ("general", "ทั่วไป", "sliders-horizontal", "ช่วงที่ไม่นับ และความละเอียดการวิเคราะห์ภาพ"),
     ("black", "จอดำ", "monitor", "ภาพดำทั้งจอ (หรือเกือบทั้งจอ) ต่อเนื่อง"),
     ("freeze", "ภาพค้าง", "pause-circle", "ภาพนิ่งไม่ขยับต่อเนื่อง"),
     ("stutter", "เฟรมกระตุก / เฟรมหาย", "film-strip", "เฟรมซ้ำสั้นๆ ระหว่างภาพเคลื่อนไหว · timestamp กระโดด · ไฟล์เสีย"),
-    ("picture", "คุณภาพสัญญาณภาพ", "aperture", "เกินช่วง Broadcast · ภาพแตก · กะพริบถี่ · Field order"),
-    ("loudness", "Loudness", "speaker-high", "Integrated · Short-term · Momentary · True Peak · LRA"),
-    ("audio", "สัญญาณเสียงอื่นๆ", "waveform", "เงียบ · เสียงขาด · เสียงแตก · เฟส · DC offset"),
-    ("spec", "สเปกไฟล์", "file-video", "เทียบสเปกที่ต้องการ (เว้นว่าง / 0 = ไม่ตรวจ)"),
+    ("picture", "สัญญาณภาพอื่นๆ", "aperture", "ภาพแตก · กะพริบถี่ · Field order"),
+    ("audio", "สัญญาณเสียง", "waveform", "เงียบ · เสียงขาด · เสียงแตก · เฟส · DC offset"),
 ]
 
 PROFILE_PARAMS: List[Param] = [
@@ -107,22 +106,22 @@ PROFILE_PARAMS: List[Param] = [
           options=[("auto", "อัตโนมัติ"), ("stream", "1 stream = 1 ชุด"), ("pair", "จับคู่ทีละ 2 channel"),
                    ("mono", "แยกทุก channel")]),
     Param("mono_as_dual_mono", "general", "วัดเสียง mono แบบ dual-mono", "bool", True,
-          "ค่า Loudness ของ track mono = เล่นออกทั้งซ้าย/ขวา (+3 dB) ตามที่ใช้ในงานออกอากาศ"),
+          "ค่า Loudness ของ track mono = เล่นออกทั้งซ้าย/ขวา (+3 dB) ตามวิธีวัดของ ITU-R BS.1770"),
     # black
-    L("black", "fail"),
+    L("black"),
     Param("black_min_duration", "black", "นานอย่างน้อย", "number", 1.0, "", "วินาที", 0.04, 600, 0.04),
     Param("black_pixel_threshold", "black", "ความสว่างที่ถือว่า “ดำ”", "number", 0.10,
           "สัดส่วนของช่วงความสว่าง (0 = ดำสนิท · 0.10 = ไม่เกิน 10%)", "", 0, 1, 0.01, advanced=True),
     Param("black_picture_ratio", "black", "สัดส่วนพิกเซลดำต่อภาพ", "number", 0.98,
           "พิกเซลที่ดำต้องมีอย่างน้อยเท่านี้ของภาพ", "", 0.5, 1, 0.01, advanced=True),
     # freeze
-    L("freeze", "fail"),
+    L("freeze"),
     Param("freeze_min_duration", "freeze", "นานอย่างน้อย", "number", 2.0, "", "วินาที", 0.1, 600, 0.1),
     Param("freeze_noise_db", "freeze", "ความไว (noise tolerance)", "number", -60.0,
           "ค่าน้อย = ต้องนิ่งสนิทจริง · ค่ามาก = ภาพที่มี noise เล็กน้อยก็นับเป็นค้าง", "dB", -90, -20, 1, advanced=True),
     Param("freeze_ignore_black", "freeze", "ไม่นับภาพค้างที่เป็นจอดำ", "bool", True),
     # stutter / frame timing
-    L("stutter", "warn", "เฟรมซ้ำ 1–3 เฟรมกลางภาพที่กำลังเคลื่อนไหว = ภาพกระตุก"),
+    L("stutter", "เฟรมซ้ำ 1–3 เฟรมกลางภาพที่กำลังเคลื่อนไหว = ภาพกระตุก"),
     Param("stutter_max_frames", "stutter", "เฟรมซ้ำติดกันไม่เกิน", "int", 3,
           "ซ้ำนานกว่านี้จะเข้าข่าย “ภาพค้าง” แทน", "เฟรม", 1, 12, 1),
     Param("stutter_sensitivity", "stutter", "ความไว", "number", 0.15,
@@ -130,97 +129,55 @@ PROFILE_PARAMS: List[Param] = [
           advanced=True),
     Param("stutter_motion_min", "stutter", "การเคลื่อนไหวขั้นต่ำของช่วงที่ตรวจ", "number", 1.0,
           "ภาพที่เคลื่อนไหวน้อยกว่านี้ไม่ตรวจเฟรมซ้ำ (กันภาพนิ่งเกือบสนิทถูกนับ)", "YDIF", 0.1, 20, 0.1, advanced=True),
-    L("cadence", "warn", "เฟรมซ้ำเป็นจังหวะสม่ำเสมอ (เช่น 1 ใน 5 เฟรม) มักเกิดจากแปลง frame rate"),
-    L("frame_gap", "fail", "เวลาระหว่างเฟรมกระโดด = เฟรมหาย หรือ timestamp ผิด"),
+    L("cadence", "เฟรมซ้ำเป็นจังหวะสม่ำเสมอ (เช่น 1 ใน 5 เฟรม) มักเกิดจากแปลง frame rate"),
+    L("frame_gap", "เวลาระหว่างเฟรมกระโดด = เฟรมหาย หรือ timestamp ผิด"),
     Param("frame_gap_tolerance", "stutter", "ยอมให้ห่างได้", "number", 1.5,
           "ช่วงห่างระหว่างเฟรมเกินกี่เท่าของ 1 เฟรม = เฟรมหาย", "เท่า", 1.05, 10, 0.05, advanced=True),
-    L("decode_error", "fail", "ffmpeg แจ้งข้อมูลเสีย / ถอดรหัสไม่ได้ระหว่างอ่านไฟล์ (ภาพแตก / เสียงแตก)"),
-    # picture quality
-    L("brng", "warn", "พิกเซลที่ Luma/Chroma เกินช่วง 16–235 / 16–240 (8-bit) — สัญญาณไม่ legal สำหรับออกอากาศ"),
-    Param("brng_threshold_pct", "picture", "พิกเซลเกินช่วงได้ไม่เกิน", "number", 1.0, "", "% ของภาพ", 0, 100, 0.1),
-    Param("brng_min_duration", "picture", "นานอย่างน้อย", "number", 0.2, "", "วินาที", 0, 60, 0.04),
-    L("glitch", "warn", "Temporal outlier สูงผิดปกติ = ภาพแตก / dropout / noise / ภาพเป็นเส้น"),
+    L("decode_error", "ffmpeg แจ้งข้อมูลเสีย / ถอดรหัสไม่ได้ระหว่างอ่านไฟล์ (ภาพแตก / เสียงแตก)"),
+    # picture
+    L("glitch", "Temporal outlier สูงผิดปกติ = ภาพแตก / dropout / noise / ภาพเป็นเส้น"),
     Param("glitch_threshold_pct", "picture", "Temporal outlier เกิน", "number", 2.0, "", "% ของภาพ", 0.01, 100, 0.1,
           advanced=True),
     Param("glitch_min_frames", "picture", "ติดกันอย่างน้อย", "int", 1, "", "เฟรม", 1, 100, 1, advanced=True),
-    L("flash", "warn", "ความสว่างเปลี่ยนกลับไปกลับมาถี่ (Photosensitive / PSE ตามแนวทาง ITU-R BT.1702)"),
+    L("flash", "ความสว่างเปลี่ยนกลับไปกลับมาถี่ (Photosensitive / PSE ตามแนวทาง ITU-R BT.1702)"),
     Param("flash_luma_delta_pct", "picture", "ความสว่างเปลี่ยนอย่างน้อย", "number", 20.0, "", "%", 2, 100, 1),
     Param("flash_max_per_sec", "picture", "Flash ได้ไม่เกิน", "int", 3, "", "ครั้ง/วินาที", 1, 25, 1),
-    L("field_order", "warn", "Field order ที่ไฟล์ประกาศ เทียบกับภาพจริง (สุ่ม 300 เฟรม)"),
-    # loudness
-    L("integrated", "fail"),
-    Param("target_lufs", "loudness", "Integrated เป้าหมาย", "number", -23.0, "", "LUFS", -60, 0, 0.5),
-    Param("tolerance_lu", "loudness", "คลาดเคลื่อนได้ ±", "number", 1.0, "", "LU", 0, 20, 0.1),
-    L("true_peak", "fail"),
-    Param("true_peak_max", "loudness", "True Peak สูงสุด", "number", -1.0, "", "dBTP", -30, 3, 0.1),
-    L("short_term", "warn"),
-    Param("short_term_max", "loudness", "Short-term สูงสุด", "number", -18.0, "หน้าต่าง 3 วินาที", "LUFS", -60, 0, 0.5),
-    Param("short_term_min_duration", "loudness", "Short-term เกินนานอย่างน้อย", "number", 0.0, "", "วินาที", 0, 60, 0.1,
-          advanced=True),
-    L("momentary", "warn"),
-    Param("momentary_max", "loudness", "Momentary สูงสุด", "number", -13.0, "หน้าต่าง 400 ms", "LUFS", -60, 0, 0.5),
-    Param("momentary_min_duration", "loudness", "Momentary เกินนานอย่างน้อย", "number", 0.0, "", "วินาที", 0, 60, 0.1,
-          advanced=True),
-    L("lra", "off"),
-    Param("lra_max", "loudness", "LRA สูงสุด", "number", 20.0, "", "LU", 1, 50, 0.5),
-    # audio other
-    L("silence", "warn"),
+    L("field_order", "Field order ที่ไฟล์ประกาศ เทียบกับภาพจริง (สุ่ม 300 เฟรม)"),
+    # audio
+    L("silence"),
     Param("silence_threshold_db", "audio", "ระดับที่ถือว่าเงียบ", "number", -60.0, "RMS ต่อช่วง 100 ms", "dBFS", -120, -20, 1),
     Param("silence_min_duration", "audio", "เงียบนานอย่างน้อย", "number", 2.0, "", "วินาที", 0.1, 600, 0.1),
-    L("silent_program", "fail"),
-    L("silent_channel", "warn", "channel ใด channel หนึ่งในชุดเสียงไม่มีสัญญาณเลยทั้งไฟล์"),
-    L("dropout", "warn", "เสียงหายเป็น digital silence สั้นๆ กลางไฟล์ (สั้นกว่าเกณฑ์ “เงียบ”)"),
+    L("silent_program"),
+    L("silent_channel", "channel ใด channel หนึ่งในชุดเสียงไม่มีสัญญาณเลยทั้งไฟล์"),
+    L("dropout", "เสียงหายเป็น digital silence สั้นๆ กลางไฟล์ (สั้นกว่าเกณฑ์ “เงียบ”)"),
     Param("dropout_threshold_db", "audio", "ระดับของเสียงขาด", "number", -90.0, "", "dBFS", -140, -40, 1, advanced=True),
     Param("dropout_min_ms", "audio", "ขาดนานอย่างน้อย", "number", 20.0, "", "ms", 5, 2000, 5),
-    L("clipping", "warn"),
+    L("clipping"),
     Param("clip_threshold_dbfs", "audio", "Sample peak ถึง", "number", -0.1, "", "dBFS", -6, 0, 0.01),
-    L("phase", "warn"),
+    L("phase"),
     Param("phase_threshold", "audio", "Correlation ต่ำกว่า", "number", -0.5, "-1 = เฟสกลับสนิท · 0 = ไม่สัมพันธ์", "", -1, 0.5, 0.05),
     Param("phase_min_duration", "audio", "นานอย่างน้อย", "number", 1.0, "", "วินาที", 0.1, 600, 0.1),
-    L("dc_offset", "warn"),
+    L("dc_offset"),
     Param("dc_threshold_pct", "audio", "DC offset เกิน", "number", 1.0, "", "%", 0.01, 50, 0.01, advanced=True),
-    L("duration_mismatch", "warn", "ความยาวของ Audio stream ไม่เท่ากับภาพ"),
+    L("duration_mismatch", "ความยาวของ Audio stream ไม่เท่ากับภาพ"),
     Param("duration_mismatch_tolerance", "audio", "ต่างกันได้ไม่เกิน", "number", 0.5, "", "วินาที", 0, 600, 0.04,
           advanced=True),
-    # spec
-    L("spec", "fail"),
-    Param("spec_container", "spec", "Container", "text", "", "เช่น mxf หรือ mov,mp4 (ชื่อตาม ffprobe)"),
-    Param("spec_video_codec", "spec", "Video codec", "text", "", "เช่น h264, prores, mpeg2video, dnxhd"),
-    Param("spec_width", "spec", "ความกว้าง", "text", "", "เช่น 1920 หรือ 1920,3840", "px"),
-    Param("spec_height", "spec", "ความสูง", "text", "", "เช่น 1080", "px"),
-    Param("spec_fps", "spec", "Frame rate", "text", "", "เช่น 25 หรือ 29.97,30", "fps"),
-    Param("spec_scan", "spec", "Scan type", "select", "any",
-          options=[("any", "ไม่ตรวจ"), ("progressive", "Progressive"), ("interlaced", "Interlaced (ใดก็ได้)"),
-                   ("tff", "Interlaced TFF"), ("bff", "Interlaced BFF")]),
-    Param("spec_pix_fmt", "spec", "Pixel format", "text", "", "เช่น yuv422p10le"),
-    Param("spec_bit_depth", "spec", "Video bit depth", "text", "", "เช่น 10", "bit"),
-    Param("spec_audio_codec", "spec", "Audio codec", "text", "", "เช่น pcm_s24le"),
-    Param("spec_sample_rate", "spec", "Sample rate", "text", "", "เช่น 48000", "Hz"),
-    Param("spec_audio_bit_depth", "spec", "Audio bit depth", "text", "", "เช่น 24", "bit"),
-    Param("spec_audio_streams", "spec", "จำนวน Audio stream", "text", "", "เช่น 8"),
-    Param("spec_audio_channels", "spec", "จำนวน Audio channel รวม", "text", "", "เช่น 8"),
-    Param("spec_min_duration", "spec", "ความยาวขั้นต่ำ", "number", 0, "0 = ไม่ตรวจ", "วินาที", 0, 86400, 1),
-    Param("spec_max_duration", "spec", "ความยาวสูงสุด", "number", 0, "0 = ไม่ตรวจ", "วินาที", 0, 86400, 1),
-    Param("spec_require_video", "spec", "ต้องมีภาพ", "bool", False),
-    Param("spec_require_audio", "spec", "ต้องมีเสียง", "bool", False),
 ]
 
-# กลุ่มของค่าระดับ (L) = กลุ่มที่หัวข้อนั้นอยู่
-_LEVEL_GROUP = {"black": "black", "freeze": "freeze", "stutter": "stutter", "cadence": "stutter", "frame_gap": "stutter",
-                "decode_error": "stutter", "brng": "picture", "glitch": "picture", "flash": "picture",
-                "field_order": "picture", "integrated": "loudness", "true_peak": "loudness", "short_term": "loudness",
-                "momentary": "loudness", "lra": "loudness", "silence": "audio", "silent_program": "audio",
-                "silent_channel": "audio", "dropout": "audio", "clipping": "audio", "phase": "audio",
-                "dc_offset": "audio", "duration_mismatch": "audio", "spec": "spec"}
+# กลุ่มของสวิตช์หัวข้อ (L) = กลุ่มที่หัวข้อนั้นอยู่
+_CHECK_GROUP = {"black": "black", "freeze": "freeze", "stutter": "stutter", "cadence": "stutter", "frame_gap": "stutter",
+                "decode_error": "stutter", "glitch": "picture", "flash": "picture", "field_order": "picture",
+                "silence": "audio", "silent_program": "audio", "silent_channel": "audio", "dropout": "audio",
+                "clipping": "audio", "phase": "audio", "dc_offset": "audio", "duration_mismatch": "audio"}
 for _p in PROFILE_PARAMS:
-    if _p.kind == "level":
-        _p.group = _LEVEL_GROUP[_p.key[:-6]]
-assert all(f"{c}_level" in {p.key for p in PROFILE_PARAMS} for c in CHECKS), "ทุกหัวข้อตรวจต้องมีค่าระดับ"
+    if _p.kind == "check":
+        _p.group = _CHECK_GROUP[_p.key[:-3]]
+assert all(on_key(c) in {p.key for p in PROFILE_PARAMS} for c in CHECKS), "ทุกหัวข้อตรวจจับต้องมีสวิตช์เปิด/ปิด"
 
 # ---------------------------------------------------------------------- ค่าของโปรแกรม
 APP_GROUPS: List[Tuple[str, str, str, str]] = [
     ("watch", "Auto check (โฟลเดอร์)", "folder-simple-star", "ตรวจไฟล์ใหม่อัตโนมัติ เฉพาะโฟลเดอร์ที่กด Add folder"),
-    ("queue", "การตรวจ", "lightning", "จำนวนไฟล์ที่ตรวจพร้อมกัน และลำดับคิว"),
+    ("queue", "การวิเคราะห์", "lightning", "จำนวนไฟล์ที่วิเคราะห์พร้อมกัน และลำดับคิว"),
     ("output", "Export / Report", "export", "คลิป Error shot และการบันทึกรายงานอัตโนมัติ"),
     ("notify", "การแจ้งเตือน", "bell-ringing", "แจ้งเตือนของระบบ (Notification)"),
     ("look", "หน้าตา", "palette", "ธีม สี และขนาดตัวอักษร"),
@@ -252,10 +209,10 @@ APP_PARAMS: List[Param] = [
           options=[("none", "ไม่บันทึก"), ("html", "HTML"), ("csv", "CSV"), ("json", "JSON")]),
     Param("auto_report_place", "output", "ที่เก็บรายงานอัตโนมัติ", "select", "beside",
           options=[("beside", "โฟลเดอร์เดียวกับไฟล์ที่ตรวจ"), ("clip_dir", "โฟลเดอร์ Export")]),
-    Param("notify_on", "notify", "แจ้งเตือนเมื่อ", "select", "problem",
-          options=[("problem", "ไม่ผ่าน / เตือน / ตรวจไม่สำเร็จ"), ("fail", "เฉพาะไม่ผ่าน"), ("all", "ทุกไฟล์"),
-                   ("none", "ไม่แจ้งเตือน")]),
-    Param("notify_batch_done", "notify", "แจ้งเมื่อคิวว่าง (ตรวจครบทุกไฟล์)", "bool", True),
+    Param("notify_on", "notify", "แจ้งเตือนเมื่อ", "select", "events",
+          options=[("events", "พบเหตุการณ์ หรือวิเคราะห์ไม่สำเร็จ"), ("error", "เฉพาะวิเคราะห์ไม่สำเร็จ"),
+                   ("all", "ทุกไฟล์"), ("none", "ไม่แจ้งเตือน")]),
+    Param("notify_batch_done", "notify", "แจ้งเมื่อคิวว่าง (วิเคราะห์ครบทุกไฟล์)", "bool", True),
     Param("theme", "look", "ธีม", "select", "dark",
           options=[("dark", "มืด"), ("light", "สว่าง"), ("auto", "ตามระบบ")]),
     Param("accent", "look", "สีหลัก", "select", "lime",
@@ -272,32 +229,19 @@ A_MAP = {p.key: p for p in APP_PARAMS}
 PROFILE_DEFAULTS = {p.key: p.default for p in PROFILE_PARAMS}
 APP_DEFAULTS = {p.key: p.default for p in APP_PARAMS}
 
-# ---------------------------------------------------------------------- Preset มาตรฐาน (ทับบนค่าเริ่มต้น)
-PRESETS: Dict[str, Dict[str, Any]] = {
-    "ebu_r128": {"name": "EBU R128 · Broadcast", "desc": "-23 LUFS ±1 · True Peak -1 dBTP", "values": {}},
-    "ebu_r128_s1": {"name": "EBU R128 s1 · โฆษณา / สั้น", "desc": "-23 LUFS · Short-term ≤ -18 · TP -1",
-                    "values": {"short_term_level": "fail", "short_term_max": -18.0, "tolerance_lu": 1.0}},
-    "atsc_a85": {"name": "ATSC A/85 (US)", "desc": "-24 LKFS ±2 · True Peak -2 dBTP",
-                 "values": {"target_lufs": -24.0, "tolerance_lu": 2.0, "true_peak_max": -2.0, "short_term_max": -16.0,
-                            "momentary_max": -12.0}},
-    "arib_trb32": {"name": "ARIB TR-B32 (Japan)", "desc": "-24 LKFS ±1 · True Peak -1 dBTP",
-                   "values": {"target_lufs": -24.0, "tolerance_lu": 1.0, "true_peak_max": -1.0, "short_term_max": -17.0}},
-    "streaming": {"name": "Streaming / Social", "desc": "-14 LUFS ±1 · True Peak -1 dBTP (YouTube, Spotify …)",
-                  "values": {"target_lufs": -14.0, "tolerance_lu": 1.0, "true_peak_max": -1.0, "short_term_max": -8.0,
-                             "momentary_max": -5.0, "short_term_level": "off", "brng_level": "off",
-                             "field_order_level": "off", "black_level": "warn", "silence_level": "warn"}},
-    "podcast": {"name": "Podcast / Audio", "desc": "-16 LUFS ±1 · True Peak -1 dBTP",
-                "values": {"target_lufs": -16.0, "tolerance_lu": 1.0, "true_peak_max": -1.0, "short_term_level": "off",
-                           "momentary_level": "off"}},
-    "strict": {"name": "เข้มงวด (ทุกหัวข้อ = Fail)", "desc": "ทุกหัวข้อที่เปิดอยู่นับเป็นไม่ผ่าน",
-               "values": {f"{c}_level": "fail" for c in CHECKS if c not in ("lra", "cadence")}},
-}
+DEFAULT_PROFILE_NAME = "ค่าเริ่มต้น"
+_OLD_DEFAULT_NAME = "EBU R128 · Broadcast"        # ชื่อ Profile แรกของเวอร์ชันที่ยังมีผลผ่าน / ไม่ผ่าน
+_OLD_NOTIFY = {"problem": "events", "fail": "error"}
 
 
-def preset_values(preset: str) -> Dict[str, Any]:
-    d = dict(PROFILE_DEFAULTS)
-    d.update(PRESETS.get(preset, PRESETS["ebu_r128"])["values"])
-    return d
+def migrate_profile_values(values: Dict[str, Any]) -> Dict[str, Any]:
+    """ค่าจากเวอร์ชันเก่า: <check>_level (fail / warn / off) -> <check>_on (เปิด / ปิด)"""
+    out = dict(values or {})
+    for c in CHECKS:
+        old = out.pop(f"{c}_level", None)
+        if old is not None and on_key(c) not in out:
+            out[on_key(c)] = old != "off"
+    return out
 
 
 def clean(values: Dict[str, Any], schema: Dict[str, Param], base: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, str]]:
@@ -330,7 +274,7 @@ def auto_workers() -> int:
 
 
 class Settings:
-    """settings.json = {"active": id, "profiles": {id: {name, preset, values}}, "app": {...}}"""
+    """settings.json = {"active": id, "profiles": {id: {name, values}}, "app": {...}}"""
 
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -346,13 +290,18 @@ class Settings:
         profiles = {}
         for pid, p in (raw.get("profiles") or {}).items():
             if isinstance(p, dict) and isinstance(p.get("values"), dict):
-                vals, _ = clean(p["values"], P_MAP, preset_values(p.get("preset") or "ebu_r128"))
-                profiles[str(pid)] = {"name": str(p.get("name") or pid)[:60], "preset": p.get("preset") or "ebu_r128",
-                                      "values": vals}
+                vals, _ = clean(migrate_profile_values(p["values"]), P_MAP, PROFILE_DEFAULTS)
+                name = str(p.get("name") or pid)[:60]
+                if name == _OLD_DEFAULT_NAME:
+                    name = DEFAULT_PROFILE_NAME
+                profiles[str(pid)] = {"name": name, "values": vals}
         if not profiles:
-            profiles = {"ebu-r128": {"name": "EBU R128 · Broadcast", "preset": "ebu_r128", "values": preset_values("ebu_r128")}}
+            profiles = {"default": {"name": DEFAULT_PROFILE_NAME, "values": dict(PROFILE_DEFAULTS)}}
         active = raw.get("active") if raw.get("active") in profiles else next(iter(profiles))
-        app, _ = clean(raw.get("app") or {}, A_MAP, APP_DEFAULTS)
+        app_raw = dict(raw.get("app") or {})
+        if app_raw.get("notify_on") in _OLD_NOTIFY:
+            app_raw["notify_on"] = _OLD_NOTIFY[app_raw["notify_on"]]
+        app, _ = clean(app_raw, A_MAP, APP_DEFAULTS)
         return {"active": active, "profiles": profiles, "app": app}
 
     def save(self) -> None:
@@ -372,7 +321,7 @@ class Settings:
         with self.lock:
             pid = pid if pid in self.data["profiles"] else self.data["active"]
             p = self.data["profiles"][pid]
-            return {"id": pid, "name": p["name"], "preset": p["preset"], "values": dict(p["values"])}
+            return {"id": pid, "name": p["name"], "values": dict(p["values"])}
 
     def app(self) -> Dict[str, Any]:
         with self.lock:
@@ -382,9 +331,8 @@ class Settings:
         with self.lock:
             return {
                 "active": self.data["active"],
-                "profiles": [{"id": k, "name": v["name"], "preset": v["preset"],
-                              "changed": sorted(k2 for k2, v2 in v["values"].items()
-                                                if preset_values(v["preset"]).get(k2) != v2)}
+                "profiles": [{"id": k, "name": v["name"],
+                              "changed": sorted(k2 for k2, v2 in v["values"].items() if PROFILE_DEFAULTS.get(k2) != v2)}
                              for k, v in self.data["profiles"].items()],
                 "values": dict(self.data["profiles"][self.data["active"]]["values"]),
                 "app": dict(self.data["app"]),
@@ -392,7 +340,6 @@ class Settings:
                            "profile_groups": [dict(zip(("id", "label", "icon", "desc"), g)) for g in PROFILE_GROUPS],
                            "app_groups": [dict(zip(("id", "label", "icon", "desc"), g)) for g in APP_GROUPS],
                            "checks": [{"key": k, "category": c, "title": t} for k, (c, t) in CHECKS.items()]},
-                "presets": [{"id": k, "name": v["name"], "desc": v["desc"]} for k, v in PRESETS.items()],
                 "auto_workers": auto_workers(),
                 "default_clip_dir": str(default_clip_dir()),
             }
@@ -412,7 +359,7 @@ class Settings:
         self.save()
         return errors
 
-    def create_profile(self, name: str, preset: Optional[str] = None, copy_from: Optional[str] = None,
+    def create_profile(self, name: str, copy_from: Optional[str] = None,
                        values: Optional[Dict[str, Any]] = None) -> str:
         name = (name or "").strip()[:60]
         if not name:
@@ -426,12 +373,11 @@ class Settings:
                 pid, n = f"{base_id}-{n}", n + 1
             if copy_from in self.data["profiles"]:
                 src = self.data["profiles"][copy_from]
-                prof = {"name": name, "preset": src["preset"], "values": copy.deepcopy(src["values"])}
+                prof = {"name": name, "values": copy.deepcopy(src["values"])}
             else:
-                pr = preset if preset in PRESETS else "ebu_r128"
-                prof = {"name": name, "preset": pr, "values": preset_values(pr)}
+                prof = {"name": name, "values": dict(PROFILE_DEFAULTS)}
             if values:
-                prof["values"], _ = clean(values, P_MAP, prof["values"])
+                prof["values"], _ = clean(migrate_profile_values(values), P_MAP, prof["values"])
             self.data["profiles"][pid] = prof
             self.data["active"] = pid
         self.save()
@@ -465,14 +411,11 @@ class Settings:
             self.data["active"] = pid
         self.save()
 
-    def reset_profile(self, pid: str, preset: Optional[str] = None) -> None:
+    def reset_profile(self, pid: str) -> None:
         with self.lock:
             if pid not in self.data["profiles"]:
                 raise KeyError("ไม่พบ Profile")
-            p = self.data["profiles"][pid]
-            if preset in PRESETS:
-                p["preset"] = preset
-            p["values"] = preset_values(p["preset"])
+            self.data["profiles"][pid]["values"] = dict(PROFILE_DEFAULTS)
         self.save()
 
     def reset_app(self) -> None:
@@ -482,9 +425,10 @@ class Settings:
 
     def export_profile(self, pid: str) -> Dict[str, Any]:
         p = self.profile(pid)
-        return {"lumaloud_profile": 1, "name": p["name"], "preset": p["preset"], "values": p["values"]}
+        return {"lumaloud_profile": 2, "name": p["name"], "values": p["values"]}
 
     def import_profile(self, data: Any) -> str:
+        """รับได้ทั้งไฟล์ Profile เวอร์ชันเก่า (มี <check>_level) และใหม่ · key ที่ไม่รู้จัก (เช่น target_lufs) ถูกทิ้ง"""
         if not isinstance(data, dict) or not isinstance(data.get("values"), dict):
             raise ValueError("ไฟล์นี้ไม่ใช่ Profile ของ Lumaloud")
-        return self.create_profile(str(data.get("name") or "Imported"), data.get("preset"), values=data["values"])
+        return self.create_profile(str(data.get("name") or "Imported"), values=data["values"])

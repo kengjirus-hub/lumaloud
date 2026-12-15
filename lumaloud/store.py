@@ -2,11 +2,11 @@
 ข้อมูลในเครื่อง (ไม่มีอะไรถูกส่งออกนอกเครื่อง)
 โฟลเดอร์ข้อมูล: LUMALOUD_HOME หรือ
   macOS ~/Library/Application Support/Lumaloud · Windows %APPDATA%\\Lumaloud · Linux ~/.local/share/lumaloud
-  ├── settings.json      Profile เกณฑ์ตรวจ + ค่าของโปรแกรม (settings.py)
+  ├── settings.json      Profile ค่าการวิเคราะห์ + ค่าของโปรแกรม (settings.py)
   ├── folders.json       โฟลเดอร์ Auto check
   ├── jobs.json          คิว (งานที่ยังไม่เสร็จตอนปิดโปรแกรม จะตรวจต่อเมื่อเปิดใหม่)
-  ├── reports/<id>.json  ผลตรวจเต็ม
-  ├── reports/index.json สรุปของทุกผลตรวจ (สร้างใหม่จากไฟล์ได้เสมอ)
+  ├── reports/<id>.json  ผลวิเคราะห์เต็ม
+  ├── reports/index.json สรุปของทุกผลวิเคราะห์ (สร้างใหม่จากไฟล์ได้เสมอ)
   ├── previews/          Preview ที่หน้าต่างแอปเล่นได้ (เก็บ 10 ไฟล์ล่าสุด)
   └── logs/lumaloud.log
 """
@@ -22,9 +22,24 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import APP_NAME
+from .engine import compat
 
-INDEX_KEYS = ("id", "path", "name", "size", "mtime", "verdict", "checked_at", "duration", "profile", "profile_name",
-              "fails", "warns", "source", "elapsed", "error", "top")
+INDEX_KEYS = ("id", "path", "name", "size", "mtime", "checked_at", "duration", "profile", "profile_name",
+              "events", "compat", "source", "elapsed", "error", "top")
+KINDS = ("events", "clean", "error")      # ตัวกรองประวัติ: พบเหตุการณ์ · ไม่พบเหตุการณ์ · วิเคราะห์ไม่สำเร็จ
+
+
+def _kind(d: Dict[str, Any]) -> str:
+    return "error" if d.get("error") else "events" if d.get("events") else "clean"
+
+
+def _upgrade(d: Dict[str, Any]) -> Dict[str, Any]:
+    """รายการใน index จากเวอร์ชันเก่า (verdict / fails / warns) -> events"""
+    if "events" not in d:
+        d["events"] = (d.pop("fails", 0) or 0) + (d.pop("warns", 0) or 0)
+        d.pop("verdict", None)
+        d.setdefault("compat", None)
+    return d
 
 
 def data_root() -> Path:
@@ -76,7 +91,7 @@ class Store:
                 data = read_json(self._index_file())
                 if not isinstance(data, list):
                     data = self._rebuild()
-                self._index = [d for d in data if isinstance(d, dict) and valid_id(str(d.get("id")))]
+                self._index = [_upgrade(d) for d in data if isinstance(d, dict) and valid_id(str(d.get("id")))]
             return self._index
 
     def _rebuild(self) -> List[Dict[str, Any]]:
@@ -95,13 +110,17 @@ class Store:
     def summary(r: Dict[str, Any]) -> Dict[str, Any]:
         summ = r.get("summary") or []
         top = [s["title"] for s in summ][:4]
+        counts = r.get("counts") or {}
+        comp = r.get("compat")
+        if comp is None and not r.get("error") and (r.get("audio") or r.get("video")):
+            comp = compat.evaluate(r)          # รายงานเวอร์ชันเก่า: คำนวณจากค่าที่วัดไว้
         return {
             "id": r["id"], "path": r.get("path"), "name": r.get("name"), "size": r.get("size"), "mtime": r.get("mtime"),
-            "verdict": r.get("verdict"), "checked_at": r.get("checked_at"),
+            "checked_at": r.get("checked_at"),
             "duration": (r.get("info") or {}).get("duration"), "profile": r.get("profile"),
             "profile_name": r.get("profile_name"),
-            "fails": sum(s["count"] for s in summ if s["level"] == "fail"),
-            "warns": sum(s["count"] for s in summ if s["level"] == "warn"),
+            "events": sum(counts.values()) if counts else sum(s["count"] for s in summ),
+            "compat": compat.supported(comp) if comp is not None else None,
             "source": r.get("source"), "elapsed": r.get("elapsed"), "error": r.get("error"), "top": top,
         }
 
@@ -136,12 +155,12 @@ class Store:
             write_json(self._index_file(), idx)
             return n
 
-    def list_reports(self, q: str = "", verdict: str = "", limit: int = 500, offset: int = 0) -> Tuple[List[Dict[str, Any]], int]:
+    def list_reports(self, q: str = "", kind: str = "", limit: int = 500, offset: int = 0) -> Tuple[List[Dict[str, Any]], int]:
         q = (q or "").strip().lower()
         with self.lock:
             rows = list(reversed(self.index()))
-        if verdict:
-            rows = [r for r in rows if r.get("verdict") in verdict.split(",")]
+        if kind:
+            rows = [r for r in rows if _kind(r) in kind.split(",")]
         if q:
             rows = [r for r in rows if q in (r.get("name") or "").lower() or q in (r.get("path") or "").lower()]
         return rows[offset:offset + limit], len(rows)
@@ -154,11 +173,9 @@ class Store:
     def stats(self) -> Dict[str, int]:
         with self.lock:
             idx = self.index()
-            out = {"total": len(idx), "pass": 0, "warn": 0, "fail": 0, "error": 0}
+            out = {"total": len(idx), **{k: 0 for k in KINDS}}
             for d in idx:
-                v = d.get("verdict")
-                if v in out:
-                    out[v] += 1
+                out[_kind(d)] += 1
             return out
 
     # ------------------------------------------------------------------ folders (Auto check)

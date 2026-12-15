@@ -1,13 +1,14 @@
 """Settings · คิว · Auto check · bridge ระหว่างหน้าจอกับโปรแกรม (api.Api.call)"""
 from __future__ import annotations
 
+import json
 import shutil
 import time
 
 import pytest
 
 from lumaloud.api import Api
-from lumaloud.settings import APP_DEFAULTS, PROFILE_PARAMS, Settings, preset_values
+from lumaloud.settings import APP_DEFAULTS, DEFAULT_PROFILE_NAME, PROFILE_DEFAULTS, PROFILE_PARAMS, Settings
 from lumaloud.store import Store
 
 
@@ -50,20 +51,22 @@ def test_every_param_coerces_its_default():
 
 def test_settings_profiles(tmp_path):
     s = Settings(tmp_path / "s.json")
-    assert s.profile()["values"]["target_lufs"] == -23.0
-    pid = s.create_profile("ATSC งานลูกค้า", "atsc_a85")
-    assert s.profile()["id"] == pid and s.profile()["values"]["target_lufs"] == -24.0
-    errs = s.update_profile({"target_lufs": "-16", "true_peak_max": 99, "black_level": "nope", "unknown": 1})
+    assert s.profile()["name"] == DEFAULT_PROFILE_NAME and s.profile()["values"] == PROFILE_DEFAULTS
+    assert not any(k.startswith(("target_", "true_peak", "spec_")) or k.endswith("_level") for k in PROFILE_DEFAULTS)
+    pid = s.create_profile("งานลูกค้า")
+    assert s.profile()["id"] == pid
+    errs = s.update_profile({"freeze_min_duration": "0.5", "black_min_duration": 9999, "analysis_scale": "nope",
+                             "black_on": False, "unknown": 1})
     v = s.profile()["values"]
-    assert v["target_lufs"] == -16.0 and v["true_peak_max"] == 3      # clamp ตามช่วง
-    assert "black_level" in errs and "unknown" not in v
+    assert v["freeze_min_duration"] == 0.5 and v["black_min_duration"] == 600      # clamp ตามช่วง
+    assert v["black_on"] is False and "analysis_scale" in errs and "unknown" not in v
     exported = s.export_profile(pid)
     s2 = Settings(tmp_path / "s.json")                                    # โหลดจากไฟล์ใหม่ได้ค่าเดิม
-    assert s2.profile(pid)["values"]["target_lufs"] == -16.0
+    assert s2.profile(pid)["values"]["freeze_min_duration"] == 0.5
     new = s2.import_profile(exported)
     assert s2.profile(new)["values"] == exported["values"] and new != pid
     s2.reset_profile(pid)
-    assert s2.profile(pid)["values"] == preset_values("atsc_a85")
+    assert s2.profile(pid)["values"] == PROFILE_DEFAULTS
     s2.delete_profile(pid)
     with pytest.raises(ValueError):
         for p in list(s2.data["profiles"]):
@@ -74,22 +77,41 @@ def test_settings_profiles(tmp_path):
     assert s2.app() == APP_DEFAULTS
 
 
+def test_settings_migrate_old_version(tmp_path):
+    """settings.json / ไฟล์ Profile ของเวอร์ชันที่มีผ่าน / ไม่ผ่าน: <check>_level -> <check>_on · ค่าเกณฑ์ถูกทิ้ง"""
+    old = {"active": "ebu-r128", "app": {"notify_on": "problem"},
+           "profiles": {"ebu-r128": {"name": "EBU R128 · Broadcast", "preset": "ebu_r128",
+                                     "values": {"black_level": "off", "freeze_level": "warn", "target_lufs": -24.0,
+                                                "freeze_min_duration": 3.0, "spec_width": "1920"}}}}
+    (tmp_path / "s.json").write_text(json.dumps(old), encoding="utf-8")
+    s = Settings(tmp_path / "s.json")
+    p = s.profile("ebu-r128")
+    assert p["name"] == DEFAULT_PROFILE_NAME
+    assert p["values"]["black_on"] is False and p["values"]["freeze_on"] is True and p["values"]["freeze_min_duration"] == 3.0
+    assert "target_lufs" not in p["values"] and "spec_width" not in p["values"]
+    assert s.app()["notify_on"] == "events"
+    new = s.import_profile({"name": "เก่า", "values": {"stutter_level": "off"}})
+    assert s.profile(new)["values"]["stutter_on"] is False
+
+
 def test_settings_via_bridge(c):
     st = c("settings")
-    assert {g["id"] for g in st["schema"]["profile_groups"]} >= {"black", "freeze", "stutter", "loudness"}
+    assert {g["id"] for g in st["schema"]["profile_groups"]} >= {"black", "freeze", "stutter", "audio"}
+    assert not {"loudness", "spec"} & {g["id"] for g in st["schema"]["profile_groups"]}
+    assert "presets" not in st
     assert not any(k in str(st).lower() for k in ("role", "password", "signin"))
     r = c("settings_profile", values={"freeze_min_duration": 0.5})
     assert r["settings"]["values"]["freeze_min_duration"] == 0.5
-    st = c("profile_create", name="Streaming", preset="streaming")
-    assert st["values"]["target_lufs"] == -14.0
-    assert c("presets")["podcast"]["target_lufs"] == -16.0
+    st = c("profile_create", name="Streaming")
+    assert st["profiles"][-1]["name"] == "Streaming" and st["values"] == PROFILE_DEFAULTS
+    assert not c.raw("presets")["ok"]
 
 
 def test_bridge_exposes_only_call(c):
     public = [n for n in dir(c.api) if not n.startswith("_")]
     assert public == ["call"]                                 # pywebview ส่งให้หน้าจอเฉพาะ call()
     assert not c.raw("nope")["ok"]
-    assert c.raw("report", id="../../etc")["error"] == "ไม่พบผลตรวจ"
+    assert c.raw("report", id="../../etc")["error"] == "ไม่พบผลวิเคราะห์"
     assert "ใช้ได้ในหน้าต่างแอปเท่านั้น" in c.raw("pick_files")["error"]   # ไม่มีหน้าต่าง = ไม่มี dialog
 
 
@@ -107,11 +129,16 @@ def test_drop_files_and_folder(c, media, tmp_path):
     reps = c("reports")
     assert reps["total"] == 3 and {x["source"] for x in reps["reports"]} == {"drop"}
     one = next(x for x in reps["reports"] if x["name"] == "a.wav")
+    assert one["events"] > 0 and isinstance(one["compat"], list) and "verdict" not in one
     full = c("report", id=one["id"])
-    assert full["verdict"] == "fail" and full["audio"]["programs"][0]["integrated"] is not None
+    assert "verdict" not in full and full["audio"]["programs"][0]["integrated"] is not None
+    assert {x["id"] for x in full["compat"]} >= {"ebu_r128", "streaming", "legal_range"}
     from lumaloud import export
-    for fmt, needle in (("html", "<html"), ("csv", "check"), ("json", '"findings"')):
+    for fmt, needle in (("html", "รองรับการนำไปใช้กับ"), ("csv", "check"), ("json", '"compat"')):
         assert needle in export.render(full, fmt)[0]
+    assert "ไม่ผ่าน" not in export.render(full, "html")[0]
+    assert reps["stats"]["total"] == 3 and reps["stats"]["error"] == 0
+    assert c("reports", kind="events")["total"] == reps["stats"]["events"]
     vid = next(x for x in reps["reports"] if x["name"] == "c.mov")
     thumb = c("thumb", id=vid["id"], t=1.0)
     assert thumb.startswith("file://") and thumb.endswith(".jpg")

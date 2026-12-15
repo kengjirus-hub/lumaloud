@@ -17,20 +17,20 @@
       <div><b>Lumaloud</b><small id="appVersion"></small></div>
     </div>
     <nav class="nav">
-      <a href="#home" data-view="home"><i class="ph-bold ph-scan"></i><span>ตรวจไฟล์</span><em id="navQueue" hidden></em></a>
+      <a href="#home" data-view="home"><i class="ph-bold ph-scan"></i><span>วิเคราะห์ไฟล์</span><em id="navQueue" hidden></em></a>
       <a href="#folders" data-view="folders"><i class="ph-bold ph-folder-simple-star"></i><span>Auto check</span><em id="navFolders" hidden></em></a>
       <a href="#history" data-view="history"><i class="ph-bold ph-clock-counter-clockwise"></i><span>ประวัติ</span></a>
       <a href="#settings" data-view="settings"><i class="ph-bold ph-gear-six"></i><span>ตั้งค่า</span></a>
     </nav>
     <div class="side-foot">
-      <label class="profile-pick" title="Profile เกณฑ์ตรวจที่ใช้กับไฟล์ที่ลากมาวาง">
-        <span>Profile ที่ใช้ตรวจ</span>
+      <label class="profile-pick" title="Profile ค่าการวิเคราะห์ที่ใช้กับไฟล์ที่ลากมาวาง">
+        <span>Profile ที่ใช้วิเคราะห์</span>
         <select id="profileQuick"></select>
       </label>
       <div class="tally">
-        <div class="pass"><b id="stPass">0</b><span>ผ่าน</span></div>
-        <div class="warn"><b id="stWarn">0</b><span>เตือน</span></div>
-        <div class="fail"><b id="stFail">0</b><span>ไม่ผ่าน</span></div>
+        <div><b id="stTotal">0</b><span>วิเคราะห์แล้ว</span></div>
+        <div><b id="stEvents">0</b><span>พบเหตุการณ์</span></div>
+        <div class="error"><b id="stError">0</b><span>ไม่สำเร็จ</span></div>
       </div>
     </div>
   </aside>
@@ -40,20 +40,20 @@
     <section class="view" id="view-home">
       <header class="head">
         <div>
-          <h1>ตรวจไฟล์ <span class="wave">✦</span></h1>
-          <p class="sub">ภาพ + เสียง ครบในรอบเดียว · Black · Freeze · Stutter · Loudness · True Peak และอื่นๆ</p>
+          <h1>วิเคราะห์ไฟล์ <span class="wave">✦</span></h1>
+          <p class="sub">ภาพ · Codec · Format · เสียง · Loudness ครบในรอบเดียว พร้อมบอกว่ารองรับการนำไปใช้กับระบบไหน</p>
         </div>
       </header>
 
       <div class="drop" id="drop">
         <div class="drop-art"><i class="ph-bold ph-upload-simple"></i></div>
         <h2>ลากไฟล์ หรือโฟลเดอร์มาวางตรงนี้</h2>
-        <p>ตรวจทันทีครั้งเดียว · รองรับ MXF, MOV, MP4, MKV, TS, WAV และอื่นๆ</p>
+        <p>วิเคราะห์ทันทีครั้งเดียว · รองรับ MXF, MOV, MP4, MKV, TS, WAV และอื่นๆ</p>
         <div class="drop-actions">
           <button class="btn" id="btnPickFiles"><i class="ph-bold ph-files"></i>เลือกไฟล์</button>
           <button class="btn primary" id="btnAddFolder"><i class="ph-bold ph-folder-plus"></i>Add folder · Auto check</button>
         </div>
-        <p class="hint"><i class="ph ph-info"></i> <b>Add folder</b> = เปิด Auto check ตรวจไฟล์ใหม่ในโฟลเดอร์ให้อัตโนมัติตลอด · ลากมาวาง = ตรวจครั้งเดียว</p>
+        <p class="hint"><i class="ph ph-info"></i> <b>Add folder</b> = เปิด Auto check วิเคราะห์ไฟล์ใหม่ในโฟลเดอร์ให้อัตโนมัติตลอด · ลากมาวาง = วิเคราะห์ครั้งเดียว</p>
         <div class="drop-over"><i class="ph-bold ph-sparkle"></i><b>ปล่อยเลย!</b></div>
       </div>
 
@@ -77,14 +77,14 @@
       <header class="head">
         <div>
           <h1>Auto check</h1>
-          <p class="sub">โฟลเดอร์ที่ Add ไว้จะถูกสแกนอัตโนมัติ ไฟล์ใหม่ (หรือถูกแก้ไข) จะเข้าคิวตรวจเอง</p>
+          <p class="sub">โฟลเดอร์ที่ Add ไว้จะถูกสแกนอัตโนมัติ ไฟล์ใหม่ (หรือถูกแก้ไข) จะเข้าคิววิเคราะห์เอง</p>
         </div>
         <button class="btn primary" id="btnAddFolder2"><i class="ph-bold ph-folder-plus"></i>Add folder</button>
       </header>
       <div class="folders" id="folders"></div>
       <div class="empty" id="foldersEmpty">
         <i class="ph ph-folder-simple-star"></i>
-        <p>ยังไม่มีโฟลเดอร์ — กด <b>Add folder</b> แล้วเลือกโฟลเดอร์ที่ต้องการให้ตรวจอัตโนมัติ</p>
+        <p>ยังไม่มีโฟลเดอร์ — กด <b>Add folder</b> แล้วเลือกโฟลเดอร์ที่ต้องการให้วิเคราะห์อัตโนมัติ</p>
       </div>
     </section>
 
@@ -98,22 +98,21 @@
       </header>
       <div class="filters">
         <label class="search"><i class="ph ph-magnifying-glass"></i><input id="hq" placeholder="ค้นหาชื่อไฟล์ / path"></label>
-        <div class="chips" id="hverdict">
+        <div class="chips" id="hkind">
           <button data-v="" class="on">ทั้งหมด</button>
-          <button data-v="fail">ไม่ผ่าน</button>
-          <button data-v="warn">เตือน</button>
-          <button data-v="pass">ผ่าน</button>
-          <button data-v="error">ตรวจไม่สำเร็จ</button>
+          <button data-v="events">พบเหตุการณ์</button>
+          <button data-v="clean">ไม่พบเหตุการณ์</button>
+          <button data-v="error">ไม่สำเร็จ</button>
         </div>
         <button class="btn sm ghost danger" id="btnHistDelete" hidden><i class="ph-bold ph-trash"></i>ลบที่เลือก</button>
       </div>
       <div class="table-wrap">
         <table class="table" id="historyTable">
-          <thead><tr><th class="ck"><input type="checkbox" id="hAll"></th><th>ผล</th><th>ไฟล์</th><th>ความยาว</th><th>พบ</th><th>Profile</th><th>ตรวจเมื่อ</th></tr></thead>
+          <thead><tr><th class="ck"><input type="checkbox" id="hAll"></th><th>ไฟล์</th><th>ความยาว</th><th>เหตุการณ์</th><th>รองรับ</th><th>Profile</th><th>วิเคราะห์เมื่อ</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <div class="empty" id="historyEmpty" hidden><i class="ph ph-clock-counter-clockwise"></i><p>ยังไม่มีประวัติการตรวจ</p></div>
+      <div class="empty" id="historyEmpty" hidden><i class="ph ph-clock-counter-clockwise"></i><p>ยังไม่มีประวัติการวิเคราะห์</p></div>
     </section>
 
     <!-- ================================================================ REPORT -->
@@ -124,7 +123,7 @@
       <header class="head">
         <div>
           <h1>ตั้งค่า</h1>
-          <p class="sub">ทุกค่าบันทึกอัตโนมัติ · เกณฑ์ตรวจแยกเป็น Profile สลับ / Import / Export ได้</p>
+          <p class="sub">ทุกค่าบันทึกอัตโนมัติ · ค่าการวิเคราะห์แยกเป็น Profile สลับ / Import / Export ได้</p>
         </div>
         <label class="switch-row"><input type="checkbox" id="showAdvanced"><span class="switch"></span>แสดงค่าขั้นสูง</label>
       </header>

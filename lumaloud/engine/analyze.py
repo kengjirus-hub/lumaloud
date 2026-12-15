@@ -1,10 +1,11 @@
 """
-ตรวจไฟล์ 1 ไฟล์ = ffprobe -> ffmpeg 1 รอบ (ภาพ + เสียงทุก Program พร้อมกัน) -> สรุปผล
+วิเคราะห์ไฟล์ 1 ไฟล์ = ffprobe -> ffmpeg 1 รอบ (ภาพ + เสียงทุก Program พร้อมกัน) -> สรุปผล
 ไม่แก้ / ย้ายไฟล์ต้นฉบับ (เปิดอ่านอย่างเดียว)
 
     report = analyze(path, settings, progress=lambda f, stage: ..., cancel=threading.Event())
 
-ผลตัดสิน (verdict):  pass = ไม่พบอะไร · warn = พบเฉพาะระดับเตือน · fail = พบระดับไม่ผ่าน ≥ 1 · error = ตรวจไม่สำเร็จ
+ผลที่ได้ = ข้อมูลไฟล์ + ค่าที่วัดได้ (ภาพ / เสียง) + เหตุการณ์ที่พบ + ความเข้ากันได้กับระบบปลายทาง (compat)
+ไม่มีการตัดสินผ่าน / ไม่ผ่าน
 """
 from __future__ import annotations
 
@@ -16,13 +17,13 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from . import audio as au
-from . import binaries, spec, video as vd
-from .checks import CHECKS, MAX_PER_CHECK, finding, level_key
+from . import binaries, compat, video as vd
+from .checks import CHECKS, MAX_PER_CHECK, finding, on_key
 from .framelog import iter_frames
 from .probe import probe
 from .proc import Cancelled, drain, popen, watch_cancel
 
-REPORT_VERSION = 1
+REPORT_VERSION = 2          # 2 = ไม่มี verdict / level / spec · มี compat
 DECODE_MARKERS = ("error", "corrupt", "conceal", "invalid", "missing", "damaged", "overread", "out of range",
                   "non-existing", "illegal")
 IGNORE_STDERR = ("deprecated", "guessed channel layout", "estimating duration", "-fps_mode", "configuration",
@@ -43,7 +44,7 @@ def analyze(path: str, settings: Dict[str, Any], progress: Callable[[float, str]
     duration = float(info["duration"] or 0.0)
     head, tail = max(0.0, float(st["ignore_head_sec"])), max(0.0, float(st["ignore_tail_sec"]))
     window = (head, max(head, (duration or 10 ** 9) - tail))
-    enabled = lambda check: st.get(level_key(check), "off") != "off"
+    enabled = lambda check: bool(st.get(on_key(check), False))
 
     progs = au.plan_programs(audio, st["audio_grouping"]) if audio else []
     work = tempfile.mkdtemp(prefix="lumaloud-")
@@ -90,13 +91,6 @@ def analyze(path: str, settings: Dict[str, Any], progress: Callable[[float, str]
                                         f"A{a['order'] + 1} ยาว {a['duration']:.2f} s · ภาพยาว {vdur:.2f} s "
                                         f"(ต่างกัน {abs(a['duration'] - vdur):.2f} s)", where=f"A{a['order'] + 1}",
                                         value=round(a["duration"] - vdur, 3)))
-    sp = spec.check(info, st)
-    if enabled("spec"):
-        findings += sp["findings"]
-
-    for f in findings:
-        f["level"] = st.get(level_key(f["check"]), "warn")
-    findings = [f for f in findings if f["level"] != "off"]
     findings.sort(key=lambda f: (f["start"] is not None, f["start"] or 0.0))
     counts: Dict[str, int] = {}
     kept: List[Dict[str, Any]] = []
@@ -104,34 +98,33 @@ def analyze(path: str, settings: Dict[str, Any], progress: Callable[[float, str]
         counts[f["check"]] = counts.get(f["check"], 0) + 1
         if counts[f["check"]] <= MAX_PER_CHECK:
             kept.append(f)
-    verdict = "fail" if any(f["level"] == "fail" for f in findings) else "warn" if findings else "pass"
     progress(1.0, "เสร็จสิ้น")
-    return {
+    report = {
         "report_version": REPORT_VERSION,
-        "verdict": verdict,
         "info": info,
         "findings": kept,
         "counts": counts,
         "summary": _summary(findings),
         "video": video_part,
         "audio": {"grouping": st["audio_grouping"], "programs": programs},
-        "spec": sp["rows"],
         "window": {"head": head, "tail": tail},
         "elapsed": round(time.time() - t0, 2),
     }
+    report["compat"] = compat.evaluate(report)
+    return report
 
 
 def _summary(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """สรุปต่อหัวข้อ: จำนวน · ระดับ · ความยาวรวม (เรียง fail ก่อน)"""
+    """สรุปต่อหัวข้อ: จำนวน · ความยาวรวม (เรียงตามลำดับหัวข้อ)"""
     by: Dict[str, Dict[str, Any]] = {}
     for f in findings:
         s = by.setdefault(f["check"], {"check": f["check"], "title": f["title"], "category": f["category"],
-                                       "level": f["level"], "count": 0, "total": 0.0})
+                                       "count": 0, "total": 0.0})
         s["count"] += 1
         if f["start"] is not None and f["end"] is not None:
             s["total"] = round(s["total"] + (f["end"] - f["start"]), 3)
     order = list(CHECKS)
-    return sorted(by.values(), key=lambda s: (s["level"] != "fail", order.index(s["check"])))
+    return sorted(by.values(), key=lambda s: order.index(s["check"]))
 
 
 def _run_ffmpeg(path, info, progs, st, work, duration, progress, cancel):

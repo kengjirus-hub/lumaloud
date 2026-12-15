@@ -1,12 +1,12 @@
 """
 วิเคราะห์สัญญาณภาพ — ถอดรหัสทุกเฟรมด้วย ffmpeg 1 รอบ แล้วอ่านค่าต่อเฟรมจากฟิลเตอร์
-  signalstats  : ความสว่าง (YAVG/YMIN/YMAX), ความต่างจากเฟรมก่อน (YDIF), พิกเซลเกินช่วง Broadcast (BRNG),
+  signalstats  : ความสว่าง (YAVG/YMIN/YMAX), ความต่างจากเฟรมก่อน (YDIF), พิกเซลนอกช่วง 16–235 / 16–240 (BRNG),
                  temporal outlier (TOUT = ภาพแตก / noise / dropout)
   blackdetect  : จอดำ (สัดส่วนพิกเซลดำต่อภาพ)
   freezedetect : ภาพค้าง
   timestamp    : เฟรมหาย / เวลากระโดด / ย้อนกลับ
   idet (แยก)   : ตรวจ field order จริงเทียบกับที่ไฟล์ประกาศ (สุ่มช่วงกลางไฟล์ 300 เฟรม)
-ผลที่ได้: รายการที่พบ (findings) + สรุป + timeline สำหรับวาดกราฟ
+ผลที่ได้: เหตุการณ์ที่พบ (findings) + ค่าที่วัดได้ (summary) + timeline สำหรับวาดกราฟ
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from .framelog import fnum, iter_frames
 from .proc import NO_WINDOW
 
 SS = "lavfi.signalstats."
+BRNG_PCT = 1.0          # นับช่วงที่พิกเซลนอกช่วง legal เกิน 1% ของภาพ …
+BRNG_MIN_SEC = 0.2      # … ต่อเนื่องอย่างน้อย 0.2 วินาที (ใช้ใน compat.py)
 
 
 def filter_chain(settings: Dict[str, Any], video: Dict[str, Any]) -> str:
@@ -158,19 +160,16 @@ class VideoCollector:
         # ---- เฟรมกระตุก (เฟรมซ้ำสั้นๆ ระหว่างภาพที่เคลื่อนไหว) + จังหวะเฟรมซ้ำ (pulldown)
         stutter_n, cadence = self._stutter(st, fd, black_spans + freeze_spans + flash_spans, out, lo, hi, enabled)
 
-        # ---- สัญญาณเกินช่วง Broadcast
-        thr = float(st["brng_threshold_pct"]) / 100.0
-        brng_frames = 0
+        # ---- พิกเซลนอกช่วง legal (ค่าที่วัดได้ · เทียบมาตรฐานใน compat.py)
+        brng_frames, brng_spans, brng_over = 0, 0, 0.0
         if n:
-            flags = [b > thr for b in self.brng]
+            flags = [b > BRNG_PCT / 100.0 for b in self.brng]
             brng_frames = sum(flags)
-            if enabled("brng"):
-                for s, e, i0, i1 in runs(self.t, flags, fd, max_gap=fd):
-                    w = clip_window(s, e, lo, hi)
-                    if w and w[1] - w[0] >= st["brng_min_duration"] - 1e-6:
-                        peak = max(self.brng[i0:i1 + 1]) * 100
-                        out.append(finding("brng", w[0], w[1],
-                                           f"พิกเซลเกินช่วง Broadcast สูงสุด {peak:.1f}% ของภาพ", value=round(peak, 2)))
+            for s, e, _i0, _i1 in runs(self.t, flags, fd, max_gap=fd):
+                w = clip_window(s, e, lo, hi)
+                if w and w[1] - w[0] >= BRNG_MIN_SEC - 1e-6:
+                    brng_spans += 1
+                    brng_over += w[1] - w[0]
 
         # ---- ภาพแตก / noise (temporal outlier)
         gthr = float(st["glitch_threshold_pct"]) / 100.0
@@ -192,7 +191,8 @@ class VideoCollector:
             "luma_avg_pct": round(statistics.fmean(luma) * 100, 1) if n else None,
             "black_total": round(black_total, 3), "freeze_total": round(freeze_total, 3),
             "dropped_frames": gaps, "stutter_events": stutter_n, "cadence": cadence,
-            "brng_frames": brng_frames, "brng_max_pct": round(max(self.brng) * 100, 2) if n else None,
+            "brng_frames": brng_frames, "brng_spans": brng_spans, "brng_over_sec": round(brng_over, 3),
+            "brng_max_pct": round(max(self.brng) * 100, 2) if n else None,
             "tout_max_pct": round(max(self.tout) * 100, 3) if n else None, "flash_events": len(flash_spans),
         }
         return out, summary, self._timeline(luma, duration or end_t)
@@ -357,7 +357,7 @@ def field_order_finding(declared: str, info: Optional[Dict[str, Any]]) -> Option
     names = {"tff": "Top field first", "bff": "Bottom field first", "progressive": "Progressive", "unknown": "ไม่ระบุ"}
     if declared in ("tff", "bff") and det in ("tff", "bff") and det != declared:
         return finding("field_order", None, None,
-                       f"ไฟล์ระบุ {names[declared]} แต่ภาพจริงเป็น {names[det]} (ภาพจะสั่น/กระตุกเมื่อออกอากาศ)")
+                       f"ไฟล์ระบุ {names[declared]} แต่ภาพจริงเป็น {names[det]} (ภาพจะสั่น/กระตุกเมื่อเล่นแบบ interlace)")
     if declared == "progressive" and det in ("tff", "bff"):
         return finding("field_order", None, None,
                        f"ไฟล์ระบุ Progressive แต่ภาพจริงเป็น interlace ({names[det]}) — จะเห็นเส้นหวี (combing)")

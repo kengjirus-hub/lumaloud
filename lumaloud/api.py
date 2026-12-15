@@ -16,16 +16,16 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from . import APP_TITLE, __version__, export
-from .engine import binaries
+from .engine import binaries, compat
 from .jobs import Queue
 from .media import Media, audio_options
 from .notify import notify as os_notify
-from .settings import PRESETS, Settings, default_clip_dir, preset_values
+from .settings import Settings, default_clip_dir
 from .store import Store
 from .watcher import Watcher, expand
 
 log = logging.getLogger(__name__)
-VERDICT_TH = {"pass": "ผ่าน", "warn": "ผ่าน (มีข้อเตือน)", "fail": "ไม่ผ่าน", "error": "ตรวจไม่สำเร็จ"}
+REPORT_SUFFIX = "lumaloud"           # <ชื่อไฟล์>.lumaloud.html / .csv / .json
 MEDIA_TYPES = ("Media (*.mxf;*.mov;*.mp4;*.m4v;*.mkv;*.avi;*.ts;*.m2ts;*.mts;*.mpg;*.mpeg;*.webm;*.wav;*.aif;*.aiff;"
                "*.mp3;*.m4a;*.aac;*.flac)", "All files (*.*)")
 
@@ -101,28 +101,32 @@ class Api:
 
     def _on_finish(self, job: Dict[str, Any], report: Optional[Dict[str, Any]]) -> None:
         app = self._settings.app()
-        v = job.get("verdict")
         if report is not None and app["auto_report"] != "none":
             try:
                 body, _mime, ext = export.render(report, app["auto_report"])
                 stem = os.path.splitext(job["name"])[0]
                 folder = Path(job["path"]).parent if app["auto_report_place"] == "beside" else self._clip_dir()
                 folder.mkdir(parents=True, exist_ok=True)
-                (folder / f"{stem}.qc.{ext}").write_text(body, encoding="utf-8")
+                (folder / f"{stem}.{REPORT_SUFFIX}.{ext}").write_text(body, encoding="utf-8")
             except OSError as e:
                 log.warning("บันทึกรายงานอัตโนมัติไม่ได้: %s", e)
         mode = app["notify_on"]
         if mode == "none" or not self._notifier:
             return
-        if mode == "all" or (mode == "fail" and v in ("fail", "error")) or (mode == "problem" and v != "pass"):
+        err = job.get("status") == "error"
+        if mode == "all" or err or (mode == "events" and job.get("events")):
+            if err:
+                self._notifier(f"วิเคราะห์ไม่สำเร็จ · {job['name']}", job.get("error") or "")
+                return
             titles = [s["title"] for s in (report or {}).get("summary") or []][:3]
-            body = " · ".join(titles) if titles else (job.get("error") or "ไม่พบปัญหา")
-            self._notifier(f"{VERDICT_TH.get(v, v)} · {job['name']}", body)
+            parts = [" · ".join(titles) if titles else "ไม่พบเหตุการณ์"]
+            ok = job.get("compat") or []
+            parts.append(f"รองรับ: {', '.join(ok)}" if ok else "ยังไม่รองรับระบบใดในรายการ")
+            self._notifier(f"วิเคราะห์เสร็จ · {job['name']}", "\n".join(parts))
 
     def _on_idle(self, n: int) -> None:
         if n > 1 and self._settings.app()["notify_batch_done"] and self._notifier:
-            st = self._store.stats()
-            self._notifier(APP_TITLE, f"ตรวจครบแล้ว {n} ไฟล์ · ไม่ผ่านสะสม {st['fail']} · เตือน {st['warn']}")
+            self._notifier(APP_TITLE, f"วิเคราะห์ครบแล้ว {n} ไฟล์")
 
     def _busy(self) -> int:
         return self._queue.busy()
@@ -177,7 +181,7 @@ class Api:
         """Drag & drop / เลือกไฟล์: ตรวจไฟล์ หรือทุกไฟล์ในโฟลเดอร์ ครั้งเดียว (ไม่เฝ้าโฟลเดอร์)"""
         ok, bad = expand([str(p) for p in (paths or []) if p][:5000], self._settings.app())
         if not ok:
-            raise ApiError("ไม่พบไฟล์ภาพ/เสียงที่ตรวจได้ (ดูนามสกุลที่รองรับใน ตั้งค่า › Auto check)")
+            raise ApiError("ไม่พบไฟล์ภาพ/เสียงที่วิเคราะห์ได้ (ดูนามสกุลที่รองรับใน ตั้งค่า › Auto check)")
         jobs = self._queue.add(ok, "drop", None, profile or None)
         return {"added": len(jobs), "skipped": len(ok) - len(jobs), "rejected": bad}
 
@@ -239,15 +243,17 @@ class Api:
         n = self._watcher.scan(only=id)
         return {"added": n, "folders": self._h_folders()}
 
-    # ================================================================== ผลตรวจ
+    # ================================================================== ผลวิเคราะห์
     def _load(self, id: str) -> Dict[str, Any]:
         r = self._store.load_report(id)
         if not r:
-            raise ApiError("ไม่พบผลตรวจ")
+            raise ApiError("ไม่พบผลวิเคราะห์")
+        if r.get("compat") is None:          # รายงานเวอร์ชันเก่า: คำนวณจากค่าที่วัดไว้
+            r["compat"] = [] if r.get("error") else compat.evaluate(r)
         return r
 
-    def _h_reports(self, q: str = "", verdict: str = "", limit: int = 300, offset: int = 0) -> Dict[str, Any]:
-        rows, total = self._store.list_reports(q, verdict, min(2000, int(limit)), int(offset))
+    def _h_reports(self, q: str = "", kind: str = "", limit: int = 300, offset: int = 0) -> Dict[str, Any]:
+        rows, total = self._store.list_reports(q, kind, min(2000, int(limit)), int(offset))
         return {"reports": rows, "total": total, "stats": self._store.stats()}
 
     def _h_report(self, id: str) -> Dict[str, Any]:
@@ -268,7 +274,7 @@ class Api:
         """Export รายงาน: เลือกที่บันทึก -> เขียนไฟล์ -> เปิด (HTML) / แสดงใน Finder"""
         r = self._load(id)
         text, _mime, ext = export.render(r, fmt)
-        name = f"{os.path.splitext(r.get('name') or 'report')[0]}.qc.{ext}"
+        name = f"{os.path.splitext(r.get('name') or 'report')[0]}.{REPORT_SUFFIX}.{ext}"
         dest = self._dialog("SAVE", directory=str(Path.home() / "Desktop"), save_filename=name)
         if not dest:
             return None
@@ -319,9 +325,6 @@ class Api:
     def _h_settings(self) -> Dict[str, Any]:
         return self._settings.public()
 
-    def _h_presets(self) -> Dict[str, Dict[str, Any]]:
-        return {k: preset_values(k) for k in PRESETS}
-
     def _h_settings_profile(self, values: Dict[str, Any], id: Optional[str] = None) -> Dict[str, Any]:
         errors = self._settings.update_profile(values or {}, id)
         return {"errors": errors, "settings": self._settings.public()}
@@ -334,8 +337,8 @@ class Api:
         self._settings.reset_app()
         return self._settings.public()
 
-    def _h_profile_create(self, name: str, preset: Optional[str] = None, copy_from: Optional[str] = None) -> Dict[str, Any]:
-        self._settings.create_profile(name, preset, copy_from)
+    def _h_profile_create(self, name: str, copy_from: Optional[str] = None) -> Dict[str, Any]:
+        self._settings.create_profile(name, copy_from)
         return self._settings.public()
 
     def _h_profile_activate(self, id: str) -> Dict[str, Any]:
@@ -346,8 +349,8 @@ class Api:
         self._settings.rename_profile(id, name)
         return self._settings.public()
 
-    def _h_profile_reset(self, id: str, preset: Optional[str] = None) -> Dict[str, Any]:
-        self._settings.reset_profile(id, preset)
+    def _h_profile_reset(self, id: str) -> Dict[str, Any]:
+        self._settings.reset_profile(id)
         return self._settings.public()
 
     def _h_profile_delete(self, id: str) -> Dict[str, Any]:

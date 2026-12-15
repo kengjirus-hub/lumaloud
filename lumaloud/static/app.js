@@ -91,15 +91,14 @@ function tc(sec, fps) {
 }
 const num = (v, d = 1, unit = "") => (v == null || isNaN(v) ? "-" : `${Number(v).toFixed(d)}${unit}`);
 
-const VERDICT = { pass: "ผ่าน", warn: "ผ่าน · มีข้อเตือน", fail: "ไม่ผ่าน", error: "ตรวจไม่สำเร็จ" };
-const VICON = { pass: "ph-check-fat", warn: "ph-warning", fail: "ph-x", error: "ph-question" };
 const CAT = { video: "ภาพ", audio: "เสียง", file: "ไฟล์" };
-const LEVEL = { fail: "ไม่ผ่าน", warn: "เตือน", off: "ปิด" };
+const COMPAT = { ok: "รองรับ", no: "ไม่รองรับ", na: "ประเมินไม่ได้" };
+const compatText = (names) => (names == null ? "" : names.length ? names.join(", ") : "ยังไม่รองรับระบบใด");
 
 // ====================================================================== state
 const S = {
   settings: null, app: {}, info: {}, jobs: [], v: -1, view: "home", report: null,
-  histFilter: { q: "", verdict: "" }, histSel: new Set(), sgroup: "p:general",
+  histFilter: { q: "", kind: "" }, histSel: new Set(), sgroup: "p:general",
 };
 
 function applyLook() {
@@ -193,8 +192,8 @@ function jobIcon(j) {
   if (j.status === "running") return `<div class="ico running"><i class="ph-bold ph-circle-notch"></i></div>`;
   if (j.status === "queued") return `<div class="ico"><i class="ph-bold ph-hourglass-medium"></i></div>`;
   if (j.status === "cancelled") return `<div class="ico"><i class="ph-bold ph-prohibit"></i></div>`;
-  const v = j.verdict || (j.status === "error" ? "error" : "pass");
-  return `<div class="ico ${v}"><i class="ph-bold ${VICON[v]}"></i></div>`;
+  if (j.status === "error") return `<div class="ico error"><i class="ph-bold ph-warning-circle"></i></div>`;
+  return `<div class="ico done"><i class="ph-bold ph-chart-bar"></i></div>`;
 }
 function jobHtml(j) {
   const done = j.status === "done" || j.status === "error";
@@ -205,7 +204,7 @@ function jobHtml(j) {
     right = `<button class="btn sm ghost" data-act="cancel" title="ยกเลิก"><i class="ph-bold ph-x"></i></button>`;
   else {
     right = (j.report_id ? `<button class="btn sm" data-act="open"><i class="ph-bold ph-eye"></i>ดูผล</button>` : "") +
-      `<button class="btn icon ghost" data-act="retry" title="ตรวจอีกครั้ง"><i class="ph-bold ph-arrow-clockwise"></i></button>
+      `<button class="btn icon ghost" data-act="retry" title="วิเคราะห์อีกครั้ง"><i class="ph-bold ph-arrow-clockwise"></i></button>
        <button class="btn icon ghost" data-act="reveal" title="เปิดโฟลเดอร์"><i class="ph-bold ph-folder-open"></i></button>
        <button class="btn icon ghost" data-act="remove" title="เอาออกจากรายการ"><i class="ph-bold ph-trash"></i></button>`;
   }
@@ -213,11 +212,10 @@ function jobHtml(j) {
   if (j.status === "running") status = `<span>${esc(j.stage || "")} · ${pct}%${j.eta != null ? ` · เหลือ ~${fmtDur(j.eta)}` : ""}</span>`;
   else if (j.status === "queued") status = `<span>${esc(j.stage || "รอคิว")}</span>`;
   else if (j.status === "cancelled") status = `<span>ยกเลิกแล้ว</span>`;
-  else if (j.verdict) {
-    const parts = [];
-    if (j.fails) parts.push(`ไม่ผ่าน ${j.fails}`);
-    if (j.warns) parts.push(`เตือน ${j.warns}`);
-    status = `<span class="pill ${j.verdict}">${VERDICT[j.verdict]}</span>${parts.length ? `<span>${parts.join(" · ")}</span>` : ""}`;
+  else if (j.status === "error") status = `<span class="pill error">วิเคราะห์ไม่สำเร็จ</span>`;
+  else if (j.status === "done") {
+    status = `<span class="pill">${j.events ? `พบ ${j.events} เหตุการณ์` : "ไม่พบเหตุการณ์"}</span>`;
+    if (j.compat) status += `<span class="pill compat" title="รองรับการนำไปใช้กับ"><i class="ph ph-plugs-connected"></i>${esc(compatText(j.compat))}</span>`;
   }
   return `${jobIcon(j)}
     <div style="min-width:0">
@@ -236,7 +234,7 @@ function renderJobs() {
   let prev = null;
   for (const j of S.jobs) {
     let el = jobEls.get(j.id);
-    const key = JSON.stringify([j.status, j.stage, Math.round((j.progress || 0) * 100), j.verdict, j.eta, j.error, j.profile_name]);
+    const key = JSON.stringify([j.status, j.stage, Math.round((j.progress || 0) * 100), j.events, j.compat, j.eta, j.error, j.profile_name]);
     if (!el) { el = document.createElement("div"); el.className = "job"; el.dataset.id = j.id; jobEls.set(j.id, el); }
     if (el.dataset.key !== key) { el.innerHTML = jobHtml(j); el.dataset.key = key; el.classList.toggle("clickable", !!j.report_id); }
     const want = prev ? prev.nextSibling : box.firstChild;
@@ -273,11 +271,11 @@ async function poll(force = false) {
     const d = await call("poll", { v: force ? -1 : S.v });
     S.v = d.v;
     if (d.jobs) { S.jobs = d.jobs; renderJobs(); }
-    $("#stPass").textContent = d.stats.pass; $("#stWarn").textContent = d.stats.warn; $("#stFail").textContent = d.stats.fail;
+    $("#stTotal").textContent = d.stats.total; $("#stEvents").textContent = d.stats.events; $("#stError").textContent = d.stats.error;
     const nq = $("#navQueue");
     nq.hidden = !d.busy; nq.textContent = d.busy;
     const running = S.jobs.filter((j) => j.status === "running").length;
-    $("#queueInfo").textContent = d.busy ? `${running} กำลังตรวจ · ${d.busy - running} รอคิว · พร้อมกันสูงสุด ${d.workers} ไฟล์${d.paused ? " · หยุดคิวอยู่" : ""}`
+    $("#queueInfo").textContent = d.busy ? `${running} กำลังวิเคราะห์ · ${d.busy - running} รอคิว · พร้อมกันสูงสุด ${d.workers} ไฟล์${d.paused ? " · หยุดคิวอยู่" : ""}`
       : (S.jobs.length ? `${S.jobs.length} รายการ` : "");
     const pb = $("#btnPause");
     pb.querySelector("span").textContent = d.paused ? "ทำต่อ" : "หยุดคิว";
@@ -318,7 +316,7 @@ function renderFolders(fs) {
         ${f.waiting ? `<span class="pill warn">รอไฟล์นิ่ง ${f.waiting}</span>` : ""}
         ${f.last_scan ? `<span class="pill">สแกน ${fmtWhen(f.last_scan)}</span>` : ""}</div>
       <div class="folder-row">
-        <select data-act="profile" title="Profile ที่ใช้ตรวจไฟล์ในโฟลเดอร์นี้">
+        <select data-act="profile" title="Profile ที่ใช้วิเคราะห์ไฟล์ในโฟลเดอร์นี้">
           <option value="">ใช้ Profile หลัก (${esc((profiles.find((p) => p.id === S.settings.active) || {}).name || "")})</option>
           ${profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === f.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
         </select>
@@ -344,7 +342,7 @@ $("#folders").addEventListener("click", async (e) => {
   try {
     if (b.dataset.act === "scan") { const r = await call("folder_scan", { id }); renderFolders(r.folders); toast(r.added ? `พบไฟล์ใหม่ ${r.added} ไฟล์` : "ไม่มีไฟล์ใหม่"); poll(true); }
     if (b.dataset.act === "reveal") revealPath($(".fp", card).textContent);
-    if (b.dataset.act === "remove" && await confirmBox("เอาโฟลเดอร์ออก?", "หยุด Auto check โฟลเดอร์นี้ (ไฟล์และประวัติการตรวจยังอยู่)", "เอาออก", true))
+    if (b.dataset.act === "remove" && await confirmBox("เอาโฟลเดอร์ออก?", "หยุด Auto check โฟลเดอร์นี้ (ไฟล์และประวัติการวิเคราะห์ยังอยู่)", "เอาออก", true))
       renderFolders(await call("folder_remove", { id }));
   } catch (err) { fail(err); }
 });
@@ -354,17 +352,18 @@ setInterval(() => { if (S.view === "folders") loadFolders(); }, 5000);
 let histTimer = null;
 async function loadHistory() {
   try {
-    const d = await call("reports", { q: S.histFilter.q, verdict: S.histFilter.verdict, limit: 500 });
-    $("#historyInfo").textContent = `ตรวจแล้ว ${d.stats.total} ไฟล์ · ผ่าน ${d.stats.pass} · เตือน ${d.stats.warn} · ไม่ผ่าน ${d.stats.fail}` +
-      (d.stats.error ? ` · ตรวจไม่สำเร็จ ${d.stats.error}` : "") + (d.total > d.reports.length ? ` · แสดง ${d.reports.length} จาก ${d.total}` : "");
+    const d = await call("reports", { q: S.histFilter.q, kind: S.histFilter.kind, limit: 500 });
+    $("#historyInfo").textContent = `วิเคราะห์แล้ว ${d.stats.total} ไฟล์ · พบเหตุการณ์ ${d.stats.events} · ไม่พบเหตุการณ์ ${d.stats.clean}` +
+      (d.stats.error ? ` · ไม่สำเร็จ ${d.stats.error}` : "") + (d.total > d.reports.length ? ` · แสดง ${d.reports.length} จาก ${d.total}` : "");
     $("#historyEmpty").hidden = d.reports.length > 0;
     $("#historyTable").parentElement.hidden = !d.reports.length;
     $("#historyTable tbody").innerHTML = d.reports.map((r) => `<tr data-id="${r.id}">
       <td class="ck"><input type="checkbox" ${S.histSel.has(r.id) ? "checked" : ""}></td>
-      <td><span class="pill ${r.verdict}">${VERDICT[r.verdict] || r.verdict}</span></td>
       <td><div class="fname" title="${esc(r.path)}">${esc(r.name)}</div><div class="fpath">${esc(r.path)}</div></td>
       <td class="mono">${fmtDur(r.duration)}</td>
-      <td>${r.error ? `<span class="muted">${esc(r.error).slice(0, 60)}</span>` : (r.top || []).map((t) => esc(t)).join(", ") || '<span class="muted">-</span>'}</td>
+      <td>${r.error ? `<span class="pill error">ไม่สำเร็จ</span> <span class="muted">${esc(r.error).slice(0, 60)}</span>`
+        : (r.top || []).map((t) => esc(t)).join(", ") || '<span class="muted">ไม่พบ</span>'}</td>
+      <td>${r.error || r.compat == null ? '<span class="muted">-</span>' : esc(compatText(r.compat))}</td>
       <td class="muted">${esc(r.profile_name || "")}</td>
       <td class="muted">${fmtWhen(r.checked_at)}</td></tr>`).join("");
     updateHistSel();
@@ -375,10 +374,10 @@ function updateHistSel() {
   $("#btnHistDelete").innerHTML = `<i class="ph-bold ph-trash"></i>ลบที่เลือก (${S.histSel.size})`;
 }
 $("#hq").addEventListener("input", (e) => { S.histFilter.q = e.target.value; clearTimeout(histTimer); histTimer = setTimeout(loadHistory, 250); });
-$("#hverdict").addEventListener("click", (e) => {
+$("#hkind").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  $$("#hverdict button").forEach((x) => x.classList.toggle("on", x === b));
-  S.histFilter.verdict = b.dataset.v; loadHistory();
+  $$("#hkind button").forEach((x) => x.classList.toggle("on", x === b));
+  S.histFilter.kind = b.dataset.v; loadHistory();
 });
 $("#historyTable tbody").addEventListener("click", (e) => {
   const tr = e.target.closest("tr"); if (!tr) return;
@@ -390,7 +389,7 @@ $("#hAll").addEventListener("change", (e) => {
   updateHistSel();
 });
 $("#btnHistDelete").onclick = async () => {
-  if (!await confirmBox("ลบประวัติ?", `ลบผลตรวจ ${S.histSel.size} รายการ (ไม่ลบไฟล์ต้นฉบับ)`, "ลบ", true)) return;
+  if (!await confirmBox("ลบประวัติ?", `ลบผลวิเคราะห์ ${S.histSel.size} รายการ (ไม่ลบไฟล์ต้นฉบับ)`, "ลบ", true)) return;
   try { await call("reports_delete", { ids: [...S.histSel] }); S.histSel.clear(); $("#hAll").checked = false; loadHistory(); poll(true); } catch (e) { fail(e); }
 };
 
@@ -409,22 +408,22 @@ function renderReport() {
   const r = S.report, box = $("#view-report");
   const info = r.info || {}, v = info.video, aud = info.audio || [];
   const fps = v && v.fps;
-  const verdict = r.verdict || "error";
+  const kind = r.error ? "error" : v ? "video" : "audio";
+  const heroIcon = { error: "ph-warning-circle", video: "ph-film-strip", audio: "ph-waveform" }[kind];
   const facts = [];
   if (info.duration) facts.push(`<span class="pill"><i class="ph ph-timer"></i>${tc(info.duration, fps)}</span>`);
   if (v) facts.push(`<span class="pill">${esc(v.codec)} · ${v.width}×${v.height} · ${v.fps ?? "?"} fps · ${esc(v.scan)}</span>`);
   if (aud.length) facts.push(`<span class="pill">${aud.length} audio · ${info.audio_channels_total} ch · ${esc([...new Set(aud.map((a) => `${a.codec} ${a.sample_rate / 1000}k`))].join(", "))}</span>`);
   if (r.size) facts.push(`<span class="pill">${fmtBytes(r.size)}</span>`);
   if (r.profile_name) facts.push(`<span class="pill"><i class="ph ph-sliders-horizontal"></i>${esc(r.profile_name)}</span>`);
-  if (r.elapsed) facts.push(`<span class="pill"><i class="ph ph-lightning"></i>ตรวจ ${fmtDur(r.elapsed)}</span>`);
+  if (r.elapsed) facts.push(`<span class="pill"><i class="ph ph-lightning"></i>วิเคราะห์ ${fmtDur(r.elapsed)}</span>`);
   const window_ = r.window && (r.window.head || r.window.tail) ? `<span class="pill">ไม่นับต้น ${r.window.head}s / ท้าย ${r.window.tail}s</span>` : "";
 
   box.innerHTML = `
     <button class="back" onclick="history.length > 1 ? history.back() : go('history')"><i class="ph-bold ph-arrow-left"></i>กลับ</button>
-    <div class="hero ${verdict}">
-      <div class="verdict"><i class="ph-bold ${VICON[verdict]}"></i></div>
+    <div class="hero ${kind}">
+      <div class="hero-ico"><i class="ph-bold ${heroIcon}"></i></div>
       <div style="min-width:0">
-        <div class="vtext">${VERDICT[verdict]}</div>
         <h2>${esc(r.name)}</h2>
         <div class="fpath">${esc(r.path)} ${r.source_ok ? "" : '<span class="pill error">ไม่พบไฟล์ต้นฉบับที่เดิม</span>'}</div>
         <div class="facts">${facts.join("")}${window_}<span class="pill"><i class="ph ph-clock"></i>${fmtWhen(r.checked_at)}</span></div>
@@ -432,40 +431,39 @@ function renderReport() {
       <div class="hero-acts">
         <button class="btn primary sm" data-x="html"><i class="ph-bold ph-file-html"></i>Export รายงาน</button>
         <div style="display:flex;gap:6px">
-          <button class="btn sm ghost" data-x="csv" title="รายการที่พบ (Excel)"><i class="ph-bold ph-file-csv"></i>CSV</button>
+          <button class="btn sm ghost" data-x="csv" title="เหตุการณ์ที่พบ (Excel)"><i class="ph-bold ph-file-csv"></i>CSV</button>
           <button class="btn sm ghost" data-x="json" title="ข้อมูลเต็ม"><i class="ph-bold ph-file-code"></i>JSON</button>
         </div>
-        <button class="btn sm ghost" id="btnRecheck"><i class="ph-bold ph-arrow-clockwise"></i>ตรวจอีกครั้ง</button>
+        <button class="btn sm ghost" id="btnRecheck"><i class="ph-bold ph-arrow-clockwise"></i>วิเคราะห์อีกครั้ง</button>
         <button class="btn sm ghost" id="btnRevealSrc"><i class="ph-bold ph-folder-open"></i>เปิดโฟลเดอร์</button>
       </div>
     </div>
-    ${r.error ? `<div class="card"><h3><i class="ph-bold ph-warning-circle"></i>ตรวจไม่สำเร็จ</h3><p>${esc(r.error)}</p></div>` : ""}
+    ${r.error ? `<div class="card"><h3><i class="ph-bold ph-warning-circle"></i>วิเคราะห์ไม่สำเร็จ</h3><p>${esc(r.error)}</p></div>` : ""}
     <div class="grid2">
       <div class="card" id="cardPreview">
         <h3><i class="ph-bold ph-play-circle"></i>Preview<span class="grow"></span>
           <select id="chSel" hidden title="เลือกฟังทีละ channel"></select></h3>
         <div class="player" id="player"></div>
         <div class="player-bar"><span class="tc" id="ptc">${tc(0, fps)}</span>
-          <button class="btn sm ghost" id="prevF" title="ปัญหาก่อนหน้า"><i class="ph-bold ph-skip-back"></i></button>
-          <button class="btn sm ghost" id="nextF" title="ปัญหาถัดไป"><i class="ph-bold ph-skip-forward"></i></button>
+          <button class="btn sm ghost" id="prevF" title="เหตุการณ์ก่อนหน้า (J)"><i class="ph-bold ph-skip-back"></i></button>
+          <button class="btn sm ghost" id="nextF" title="เหตุการณ์ถัดไป (K)"><i class="ph-bold ph-skip-forward"></i></button>
           <span class="muted" id="pnote"></span></div>
         <div class="timeline" id="tl" title="คลิกเพื่อกระโดดไปเวลานั้น"></div>
       </div>
-      <div class="card"><h3><i class="ph-bold ph-list-checks"></i>สรุป</h3><div id="summary"></div></div>
+      <div class="card"><h3><i class="ph-bold ph-list-bullets"></i>สรุปเหตุการณ์</h3><div id="summary"></div></div>
     </div>
-    ${(r.audio && r.audio.programs || []).length ? `<div class="card"><h3><i class="ph-bold ph-speaker-high"></i>Loudness<span class="grow"></span>
-      <span class="muted" style="font-family:var(--font);font-size:.8rem">เป้า ${num(r.settings && r.settings.target_lufs, 1)} LUFS ±${r.settings && r.settings.tolerance_lu} · TP ≤ ${num(r.settings && r.settings.true_peak_max, 1)} dBTP</span></h3><div id="audio"></div></div>` : ""}
+    ${(r.audio && r.audio.programs || []).length ? `<div class="card"><h3><i class="ph-bold ph-speaker-high"></i>Loudness</h3><div id="audio"></div></div>` : ""}
     ${r.video ? `<div class="card"><h3><i class="ph-bold ph-monitor"></i>สัญญาณภาพ</h3><div id="video"></div></div>` : ""}
-    <div class="card"><h3><i class="ph-bold ph-warning-diamond"></i>รายการที่พบ <span class="muted" id="fcount"></span><span class="grow"></span>
+    <div class="card"><h3><i class="ph-bold ph-map-pin-line"></i>เหตุการณ์ที่พบ <span class="muted" id="fcount"></span><span class="grow"></span>
       <div class="chips" id="fcat"><button data-c="" class="on">ทั้งหมด</button><button data-c="video">ภาพ</button><button data-c="audio">เสียง</button><button data-c="file">ไฟล์</button></div></h3>
       <div id="findings"></div></div>
-    ${(r.spec || []).length ? `<div class="card"><h3><i class="ph-bold ph-file-video"></i>สเปกไฟล์</h3><div id="spec"></div></div>` : ""}
-    <div class="card"><h3><i class="ph-bold ph-info"></i>ข้อมูลไฟล์</h3><div id="finfo"></div></div>`;
+    <div class="card"><h3><i class="ph-bold ph-info"></i>ข้อมูลไฟล์</h3><div id="finfo"></div></div>
+    ${(r.compat || []).length ? `<div class="card"><h3><i class="ph-bold ph-plugs-connected"></i>รองรับการนำไปใช้กับ</h3><div id="compat"></div></div>` : ""}`;
 
   $$("[data-x]", box).forEach((b) => (b.onclick = () => exportReport(b.dataset.x)));
   $("#btnRecheck").onclick = async () => { try { await call("report_recheck", { id: r.id, profile: $("#profileQuick").value }); toast("เพิ่มเข้าคิวแล้ว"); poll(true); } catch (e) { fail(e); } };
   $("#btnRevealSrc").onclick = () => revealPath(r.path);
-  renderSummary(); renderAudio(); renderVideo(); renderFindings(""); renderSpec(); renderInfo();
+  renderSummary(); renderAudio(); renderVideo(); renderFindings(""); renderInfo(); renderCompat();
   setupPlayer(); renderTimeline();
   $("#fcat").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $$("#fcat button").forEach((x) => x.classList.toggle("on", x === b)); renderFindings(b.dataset.c); };
 }
@@ -474,15 +472,15 @@ function renderSummary() {
   const r = S.report, el = $("#summary");
   if (!el) return;
   const sm = r.summary || [];
-  if (!sm.length && r.verdict === "pass") {
-    el.innerHTML = `<div class="ok-big"><i class="ph-bold ph-seal-check"></i>ไม่พบปัญหาตามเกณฑ์ของ Profile นี้</div>
-      <p class="muted">ตรวจครบทุกหัวข้อที่เปิดไว้: ภาพ ${r.video ? "✓" : "–"} · เสียง ${(r.audio && r.audio.programs || []).length ? "✓" : "–"} · สเปก ${(r.spec || []).length ? "✓" : "–"}</p>`;
+  if (!sm.length) {
+    el.innerHTML = r.error ? `<p class="muted">-</p>` : `<div class="none-big"><i class="ph-bold ph-check-circle"></i>ไม่พบเหตุการณ์ในหัวข้อที่เปิดไว้</div>
+      <p class="muted">วิเคราะห์แล้ว: ภาพ ${r.video ? "✓" : "–"} · เสียง ${(r.audio && r.audio.programs || []).length ? "✓" : "–"}</p>`;
     return;
   }
-  el.innerHTML = `<div class="sumchips">${sm.map((s) => `<span class="sumchip ${s.level}" data-c="${s.check}">
+  el.innerHTML = `<div class="sumchips">${sm.map((s) => `<span class="sumchip" data-c="${s.check}">
       <span class="cat ${s.category}" style="font-size:.66rem;padding:1px 7px;border-radius:99px">${CAT[s.category]}</span>${esc(s.title)}
       <b>${s.count}${(r.counts || {})[s.check] > s.count ? "+" : ""}</b>${s.total ? `<span class="muted">${s.total >= 60 ? fmtDur(s.total) : num(s.total, 1) + "s"}</span>` : ""}</span>`).join("")}</div>
-    <p class="muted" style="margin:14px 0 0;font-size:.82rem">คลิกหัวข้อเพื่อกรองรายการด้านล่าง · สีแดง = ไม่ผ่าน · สีเหลือง = เตือน</p>`;
+    <p class="muted" style="margin:14px 0 0;font-size:.82rem">คลิกหัวข้อเพื่อกรองรายการด้านล่าง</p>`;
   $$(".sumchip", el).forEach((c) => (c.onclick = () => {
     const on = !c.classList.contains("on");
     $$(".sumchip", el).forEach((x) => x.classList.remove("on"));
@@ -492,34 +490,24 @@ function renderSummary() {
   }));
 }
 
-function meterCls(val, bad, warn) { if (val == null) return ""; return bad ? "fail" : warn ? "warn" : "ok"; }
 function renderAudio() {
   const r = S.report, el = $("#audio");
   if (!el) return;
-  const st = r.settings || {};
   const progs = r.audio.programs;
-  const lv = (k) => st[`${k}_level`];
-  const findingsFor = (check, label) => (r.findings || []).some((f) => f.check === check && f.where === label);
   el.innerHTML = progs.map((p) => {
-    const iBad = p.integrated != null && Math.abs(p.integrated - st.target_lufs) > st.tolerance_lu + 1e-9 && lv("integrated") !== "off";
-    const tpBad = p.true_peak != null && p.true_peak > st.true_peak_max && lv("true_peak") !== "off";
-    const sBad = findingsFor("short_term", p.label);
-    const mBad = findingsFor("momentary", p.label);
-    const lraBad = findingsFor("lra", p.label);
-    const cls = (bad, k) => (bad ? (lv(k) === "fail" ? "fail" : "warn") : "ok");
-    return `<div class="prog-head"><b>${esc(p.label)}</b>${p.silent ? '<span class="pill fail">ไม่มีเสียง</span>' : ""}
+    return `<div class="prog-head"><b>${esc(p.label)}</b>${p.silent ? '<span class="pill">ไม่มีเสียง</span>' : ""}
         ${p.phase_avg != null ? `<span class="pill">Phase เฉลี่ย ${num(p.phase_avg, 2)}</span>` : ""}
         ${p.sample_peak != null ? `<span class="pill">Sample peak ${num(p.sample_peak, 1)} dBFS</span>` : ""}</div>
       <div class="meters">
-        <div class="meter ${p.integrated == null ? "" : cls(iBad, "integrated")}"><span>Integrated</span><b>${num(p.integrated, 1)}</b><small>LUFS · เป้า ${num(st.target_lufs, 1)} ±${st.tolerance_lu}</small></div>
-        <div class="meter ${p.short_term_max == null ? "" : cls(sBad, "short_term")}"><span>Short-term สูงสุด</span><b>${num(p.short_term_max, 1)}</b><small>LUFS · เกณฑ์ ${num(st.short_term_max, 1)}</small></div>
-        <div class="meter ${p.momentary_max == null ? "" : cls(mBad, "momentary")}"><span>Momentary สูงสุด</span><b>${num(p.momentary_max, 1)}</b><small>LUFS · เกณฑ์ ${num(st.momentary_max, 1)}</small></div>
-        <div class="meter ${p.true_peak == null ? "" : cls(tpBad, "true_peak")}"><span>True Peak</span><b>${num(p.true_peak, 1)}</b><small>dBTP · สูงสุด ${num(st.true_peak_max, 1)}</small></div>
-        <div class="meter ${p.lra == null ? "" : cls(lraBad, "lra")}"><span>LRA</span><b>${num(p.lra, 1)}</b><small>LU${lv("lra") !== "off" ? ` · สูงสุด ${num(st.lra_max, 0)}` : ""}</small></div>
+        <div class="meter"><span>Integrated</span><b>${num(p.integrated, 1)}</b><small>LUFS</small></div>
+        <div class="meter"><span>Short-term สูงสุด</span><b>${num(p.short_term_max, 1)}</b><small>LUFS · หน้าต่าง 3 s</small></div>
+        <div class="meter"><span>Momentary สูงสุด</span><b>${num(p.momentary_max, 1)}</b><small>LUFS · หน้าต่าง 400 ms</small></div>
+        <div class="meter"><span>True Peak</span><b>${num(p.true_peak, 1)}</b><small>dBTP</small></div>
+        <div class="meter"><span>LRA</span><b>${num(p.lra, 1)}</b><small>LU</small></div>
       </div>
       <canvas class="chart" data-prog="${p.id}"></canvas>
       <div class="legend"><span><i style="background:var(--accent)"></i>Short-term</span><span><i style="background:var(--muted)"></i>Momentary</span>
-        <span><i style="background:var(--fail)"></i>True Peak (dBTP)</span><span><i style="background:var(--pass)"></i>เป้า Integrated ± tolerance</span></div>
+        <span><i style="background:var(--audio)"></i>True Peak (dBTP)</span>${p.integrated != null ? `<span><i style="background:var(--text)"></i>Integrated ${num(p.integrated, 1)} LUFS</span>` : ""}</div>
       <div class="chans">${(p.channels_detail || []).map((c) => `<span class="pill">${esc(c.label)} · peak ${num(c.peak, 1)} · RMS ${num(c.rms, 1)} dBFS${Math.abs(c.dc_pct || 0) >= 0.1 ? ` · DC ${num(c.dc_pct, 2)}%` : ""}</span>`).join("")}</div>`;
   }).join("");
   $$("canvas[data-prog]", el).forEach((cv) => drawLoudness(cv, progs.find((p) => String(p.id) === cv.dataset.prog)));
@@ -536,15 +524,12 @@ const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n
 function drawLoudness(cv, p) {
   const tl = p && p.timeline;
   if (!tl || !tl.t || !tl.t.length) { cv.hidden = true; return; }
-  const st = S.report.settings || {};
   const { g, w, h } = setupCanvas(cv);
   const dur = (S.report.info || {}).duration || tl.t[tl.t.length - 1] || 1;
   const L = 34, R = 6, T = 8, B = 18, lo = -60, hi = 0;
   const x = (t) => L + (t / dur) * (w - L - R), y = (v) => T + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (h - T - B);
   g.font = `10px ${css("--mono")}`; g.fillStyle = css("--dim"); g.strokeStyle = css("--chart-grid"); g.lineWidth = 1;
   for (let v = lo; v <= hi; v += 10) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); g.fillText(String(v), 4, y(v) + 3); }
-  g.fillStyle = css("--pass") + "22";
-  g.fillRect(L, y(st.target_lufs + st.tolerance_lu), w - L - R, y(st.target_lufs - st.tolerance_lu) - y(st.target_lufs + st.tolerance_lu));
   const line = (vals, color, width, dash) => {
     g.beginPath(); g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []);
     vals.forEach((v, i) => { const X = x(tl.t[i]), Y = y(v); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
@@ -552,10 +537,9 @@ function drawLoudness(cv, p) {
   };
   line(tl.m, css("--muted") + "88", 1);
   line(tl.s, css("--accent"), 2);
-  if (tl.tp) line(tl.tp, css("--fail") + "aa", 1);
-  const hl = (v, color) => { g.strokeStyle = color; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w - R, y(v)); g.stroke(); g.setLineDash([]); };
-  hl(st.target_lufs, css("--pass")); hl(st.true_peak_max, css("--fail"));
-  if (st.short_term_level !== "off") hl(st.short_term_max, css("--warn"));
+  if (tl.tp) line(tl.tp, css("--audio") + "aa", 1);
+  // ค่า Integrated ที่วัดได้ของชุดเสียงนี้ (อ้างอิง ไม่ใช่เกณฑ์)
+  if (p.integrated != null) { g.strokeStyle = css("--text") + "99"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(p.integrated)); g.lineTo(w - R, y(p.integrated)); g.stroke(); g.setLineDash([]); }
   g.fillStyle = css("--dim");
   const vfps = ((S.report.info || {}).video || {}).fps;
   for (let i = 0; i <= 4; i++) { const t = (dur * i) / 4; g.fillText(tc(t, vfps), Math.min(w - 80, x(t)), h - 4); }
@@ -568,23 +552,23 @@ function renderVideo() {
   const s = r.video.summary || {}, v = r.info.video || {};
   const fd = s.field_detect;
   const items = [
-    ["จอดำรวม", fmtDur(s.black_total) + (s.black_total ? ` (${num(s.black_total, 2)} s)` : ""), (r.counts || {}).black],
-    ["ภาพค้างรวม", s.freeze_total ? `${num(s.freeze_total, 2)} s` : "0", (r.counts || {}).freeze],
-    ["เฟรมกระตุก", s.stutter_events ?? 0, (r.counts || {}).stutter],
-    ["เฟรมหาย", s.dropped_frames ?? 0, (r.counts || {}).frame_gap],
-    ["เฟรมทั้งหมด", s.frames, 0],
-    ["Frame rate จริง", s.fps_measured ? `${s.fps_measured} fps` : "-", 0],
-    ["Luma min / max", `${s.luma_min ?? "-"} / ${s.luma_max ?? "-"} (${s.bit_depth}-bit)`, 0],
-    ["ความสว่างเฉลี่ย", s.luma_avg_pct != null ? `${s.luma_avg_pct}%` : "-", 0],
-    ["เกินช่วง Broadcast สูงสุด", s.brng_max_pct != null ? `${s.brng_max_pct}%` : "-", (r.counts || {}).brng],
-    ["Temporal outlier สูงสุด", s.tout_max_pct != null ? `${s.tout_max_pct}%` : "-", (r.counts || {}).glitch],
-    ["Flash ถี่", s.flash_events ?? 0, (r.counts || {}).flash],
-    ["Field order", `${v.scan || "-"}${fd ? ` · ตรวจพบ ${fd.detected === "unknown" ? "ไม่ชัดเจน" : fd.detected}` : ""}`, (r.counts || {}).field_order],
+    ["จอดำรวม", fmtDur(s.black_total) + (s.black_total ? ` (${num(s.black_total, 2)} s)` : "")],
+    ["ภาพค้างรวม", s.freeze_total ? `${num(s.freeze_total, 2)} s` : "0"],
+    ["เฟรมกระตุก", s.stutter_events ?? 0],
+    ["เฟรมหาย", s.dropped_frames ?? 0],
+    ["เฟรมทั้งหมด", s.frames],
+    ["Frame rate จริง", s.fps_measured ? `${s.fps_measured} fps` : "-"],
+    ["Luma min / max", `${s.luma_min ?? "-"} / ${s.luma_max ?? "-"} (${s.bit_depth}-bit)`],
+    ["ความสว่างเฉลี่ย", s.luma_avg_pct != null ? `${s.luma_avg_pct}%` : "-"],
+    ["พิกเซลนอกช่วง 16–235 สูงสุด", s.brng_max_pct != null ? `${s.brng_max_pct}%` : "-"],
+    ["Temporal outlier สูงสุด", s.tout_max_pct != null ? `${s.tout_max_pct}%` : "-"],
+    ["Flash ถี่", s.flash_events ?? 0],
+    ["Field order", `${v.scan || "-"}${fd ? ` · ภาพจริง ${fd.detected === "unknown" ? "ไม่ชัดเจน" : fd.detected}` : ""}`],
   ];
-  if (s.cadence) items.push(["เฟรมซ้ำเป็นจังหวะ", `1 ใน ${s.cadence.period} เฟรม (${s.cadence.dup_rate_pct}%)`, (r.counts || {}).cadence]);
-  el.innerHTML = `<div class="stats">${items.map(([k, val, bad]) => `<div class="stat ${bad ? "bad" : ""}"><span>${k}</span><b>${esc(val)}</b></div>`).join("")}</div>
+  if (s.cadence) items.push(["เฟรมซ้ำเป็นจังหวะ", `1 ใน ${s.cadence.period} เฟรม (${s.cadence.dup_rate_pct}%)`]);
+  el.innerHTML = `<div class="stats">${items.map(([k, val]) => `<div class="stat"><span>${k}</span><b>${esc(val)}</b></div>`).join("")}</div>
     <canvas class="chart" id="vchart"></canvas>
-    <div class="legend"><span><i style="background:var(--video)"></i>ความสว่างเฉลี่ย (%)</span><span><i style="background:var(--accent)"></i>การเคลื่อนไหว</span><span><i style="background:var(--warn)"></i>พิกเซลเกินช่วง Broadcast (%)</span></div>`;
+    <div class="legend"><span><i style="background:var(--video)"></i>ความสว่างเฉลี่ย (%)</span><span><i style="background:var(--accent)"></i>การเคลื่อนไหว</span><span><i style="background:var(--file)"></i>พิกเซลนอกช่วง 16–235 (%)</span></div>`;
   drawVideo($("#vchart"), r.video.timeline);
 }
 
@@ -606,7 +590,7 @@ function drawVideo(cv, tl) {
   const mmax = Math.max(10, ...tl.motion);
   g.beginPath(); g.strokeStyle = css("--accent"); g.lineWidth = 1;
   tl.motion.forEach((v, i) => { const Y = y((v / mmax) * 100); i ? g.lineTo(x(tl.t[i]), Y) : g.moveTo(x(tl.t[i]), Y); }); g.stroke();
-  g.fillStyle = css("--warn");
+  g.fillStyle = css("--file");
   tl.brng.forEach((v, i) => { if (v > 0.05) { const Y = y(Math.min(100, v * 10)); g.fillRect(x(tl.t[i]), Y, 2, y(0) - Y); } });
   g.fillStyle = css("--dim");
   const vfps = ((S.report.info || {}).video || {}).fps;
@@ -626,15 +610,14 @@ function renderFindings(cat, check) {
   if (fFilter.check) list = list.filter((f) => f.check === fFilter.check);
   const total = Object.values(r.counts || {}).reduce((a, b) => a + b, 0);
   $("#fcount").textContent = `${list.length}${total > (r.findings || []).length ? ` (ทั้งหมด ${total})` : ""}`;
-  if (!list.length) { el.innerHTML = `<div class="empty" style="padding:24px"><i class="ph ph-confetti"></i><p>ไม่มีรายการ</p></div>`; return; }
-  el.innerHTML = `<div class="table-wrap" style="border:0"><table class="table ftable"><thead><tr><th></th>${hasVideo ? "<th>ภาพ</th>" : ""}<th>หัวข้อ</th><th>เริ่ม</th><th>ยาว</th><th>ตำแหน่ง</th><th>รายละเอียด</th><th></th></tr></thead><tbody>
+  if (!list.length) { el.innerHTML = `<div class="empty" style="padding:24px"><i class="ph ph-list-dashes"></i><p>ไม่มีรายการ</p></div>`; return; }
+  el.innerHTML = `<div class="table-wrap" style="border:0"><table class="table ftable"><thead><tr>${hasVideo ? "<th>ภาพ</th>" : ""}<th>หัวข้อ</th><th>เริ่ม</th><th>ยาว</th><th>ตำแหน่ง</th><th>รายละเอียด</th><th></th></tr></thead><tbody>
     ${list.map((f, i) => {
       const timed = f.start != null;
       const thumb = hasVideo && timed ? `<img class="thumb" data-t="${(f.start + 0.04).toFixed(3)}" alt="">` : "";
       return `<tr data-i="${(r.findings || []).indexOf(f)}">
-        <td class="lv"><span class="lvdot ${f.level}" title="${LEVEL[f.level]}"></span></td>
         ${hasVideo ? `<td>${thumb}</td>` : ""}
-        <td><b>${esc(f.title)}</b><br><span class="cat ${f.category}">${CAT[f.category]}</span> <span class="muted" style="font-size:.75rem">${LEVEL[f.level]}</span></td>
+        <td><b>${esc(f.title)}</b><br><span class="cat ${f.category}">${CAT[f.category]}</span></td>
         <td class="mono">${timed ? tc(f.start, fps) : "ทั้งไฟล์"}</td>
         <td class="mono">${timed && f.end != null ? `${(f.end - f.start).toFixed(2)}s` : "-"}</td>
         <td>${esc(f.where || "")}</td>
@@ -667,10 +650,16 @@ function loadThumbs(el, rid) {
   $$("img.thumb[data-t]", el).forEach((i) => thumbObs.observe(i));
 }
 
-function renderSpec() {
-  const el = $("#spec"); if (!el) return;
-  el.innerHTML = `<table class="table"><thead><tr><th>หัวข้อ</th><th>ต้องการ</th><th>ได้</th><th></th></tr></thead><tbody>
-    ${S.report.spec.map((s) => `<tr class="specrow ${s.ok ? "good" : "bad"}"><td>${esc(s.label)}</td><td class="mono">${esc(s.expected)}</td><td class="mono">${esc(s.actual)}</td><td>${s.ok ? "✓ ตรง" : "✗ ไม่ตรง"}</td></tr>`).join("")}</tbody></table>`;
+// ---- รองรับการนำไปใช้กับระบบไหน (เทียบค่าที่วัดได้กับเกณฑ์ของแต่ละมาตรฐาน)
+function renderCompat() {
+  const el = $("#compat"); if (!el) return;
+  const list = S.report.compat || [];
+  el.innerHTML = `<div class="compat-list">${list.map((c) => `<div class="compat-item ${c.status}">
+      <div class="ci-head"><span class="ci-st"><i class="ph-bold ${c.status === "ok" ? "ph-check-circle" : c.status === "no" ? "ph-x-circle" : "ph-minus-circle"}"></i>${COMPAT[c.status] || c.status}</span>
+        <b>${esc(c.name)}</b><span class="muted">${esc(c.use)}</span></div>
+      ${c.rows.length ? `<dl class="ci-rows">${c.rows.map((x) => `<dt>${esc(x.label)}</dt><dd class="${x.ok ? "" : "off"}">${esc(x.got)} <small>เกณฑ์ ${esc(x.need)}</small></dd>`).join("")}</dl>`
+        : `<p class="muted">${esc(c.note)}</p>`}</div>`).join("")}</div>
+    <p class="muted" style="margin:12px 0 0;font-size:.8rem">เทียบค่าที่วัดได้กับเกณฑ์ของแต่ละระบบ · เป็นข้อมูลประกอบการนำไปใช้ ไม่ใช่ผลตัดสินไฟล์</p>`;
 }
 
 function renderInfo() {
@@ -685,7 +674,7 @@ function renderInfo() {
   el.innerHTML = `<dl class="kv">${rows.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join("")}</dl>`;
 }
 
-// ---- timeline (แถบรวมทุกปัญหา)
+// ---- timeline (แถบรวมทุกเหตุการณ์ · สีตามหมวด)
 function renderTimeline() {
   const r = S.report, el = $("#tl");
   const dur = (r.info || {}).duration;
@@ -697,7 +686,7 @@ function renderTimeline() {
   for (const f of r.findings || []) {
     if (f.start == null) continue;
     const m = document.createElement("div");
-    m.className = `mk ${f.level}`;
+    m.className = `mk ${f.category}`;
     m.style.left = `${(f.start / dur) * 100}%`;
     m.style.width = `${Math.max(0.15, (((f.end ?? f.start) - f.start) / dur) * 100)}%`;
     m.title = `${f.title} · ${tc(f.start)}`;
@@ -730,7 +719,7 @@ async function setupPlayer() {
       return false;
     }
     box.innerHTML = `<div class="ph-msg"><i class="ph ph-film-slate" style="font-size:2.2rem"></i>
-      ${st.error ? `<span>${esc(st.error)}</span>` : "<span>สร้าง Preview เพื่อดูภาพ / ฟังเสียง และกระโดดไปจุดที่พบปัญหา</span>"}
+      ${st.error ? `<span>${esc(st.error)}</span>` : "<span>สร้าง Preview เพื่อดูภาพ / ฟังเสียง และกระโดดไปจุดที่พบเหตุการณ์</span>"}
       <button class="btn primary sm" id="mkPrev"><i class="ph-bold ph-play"></i>สร้าง Preview</button></div>`;
     $("#mkPrev").onclick = async () => { show(await call("preview", { id: r.id, start: true })); waitPreview(); };
     return true;
@@ -747,7 +736,7 @@ async function setupPlayer() {
   const timed = (r.findings || []).filter((f) => f.start != null).map((f) => f.start).sort((a, b) => a - b);
   $("#nextF").onclick = () => { const now = player ? player.currentTime : -1; const t = timed.find((x) => x > now + 0.05); if (t != null) seek(t); };
   $("#prevF").onclick = () => { const now = player ? player.currentTime : 0; const t = [...timed].reverse().find((x) => x < now - 0.3); if (t != null) seek(t); };
-  $("#pnote").textContent = timed.length ? `${timed.length} จุดที่พบ` : "";
+  $("#pnote").textContent = timed.length ? `${timed.length} เหตุการณ์` : "";
 }
 async function loadChannels() {
   const r = S.report, sel = $("#chSel");
@@ -790,8 +779,9 @@ function renderSettings() {
   const prof = s.profiles.find((p) => p.id === s.active);
   const changed = new Set(prof ? prof.changed : []);
   const groupChanged = (gid) => sch.profile.some((p) => p.group === gid && changed.has(p.key));
-  $("#snav").innerHTML = `<h4>เกณฑ์ตรวจ (Profile)</h4>` +
-    sch.profile_groups.map((g) => `<a data-g="p:${g.id}" class="${S.sgroup === `p:${g.id}` ? "on" : ""}"><i class="ph-bold ph-${g.icon}"></i>${esc(g.label)}${groupChanged(g.id) ? "<em title='ต่างจาก Preset'></em>" : ""}</a>`).join("") +
+  if (S.sgroup.startsWith("p:") && !sch.profile_groups.some((g) => `p:${g.id}` === S.sgroup)) S.sgroup = "p:general";
+  $("#snav").innerHTML = `<h4>การวิเคราะห์ (Profile)</h4>` +
+    sch.profile_groups.map((g) => `<a data-g="p:${g.id}" class="${S.sgroup === `p:${g.id}` ? "on" : ""}"><i class="ph-bold ph-${g.icon}"></i>${esc(g.label)}${groupChanged(g.id) ? "<em title='ต่างจากค่าเริ่มต้น'></em>" : ""}</a>`).join("") +
     `<h4>โปรแกรม</h4>` +
     sch.app_groups.map((g) => `<a data-g="a:${g.id}" class="${S.sgroup === `a:${g.id}` ? "on" : ""}"><i class="ph-bold ph-${g.icon}"></i>${esc(g.label)}</a>`).join("") +
     `<a data-g="about" class="${S.sgroup === "about" ? "on" : ""}"><i class="ph-bold ph-info"></i>เกี่ยวกับ</a>`;
@@ -808,7 +798,7 @@ function renderSettings() {
     panel.innerHTML = groupCard(g, sch.app.filter((p) => p.group === gid), s.app, "app", new Set()) +
       `<div><button class="btn sm ghost" id="resetApp"><i class="ph-bold ph-arrow-counter-clockwise"></i>คืนค่าเริ่มต้นของโปรแกรมทั้งหมด</button></div>`;
     $("#resetApp").onclick = async () => {
-      if (!await confirmBox("คืนค่าเริ่มต้น?", "ค่าของโปรแกรม (Auto check, การตรวจ, Export, แจ้งเตือน, หน้าตา) กลับเป็นค่าเริ่มต้น · Profile ไม่เปลี่ยน", "คืนค่า", true)) return;
+      if (!await confirmBox("คืนค่าเริ่มต้น?", "ค่าของโปรแกรม (Auto check, การวิเคราะห์, Export, แจ้งเตือน, หน้าตา) กลับเป็นค่าเริ่มต้น · Profile ไม่เปลี่ยน", "คืนค่า", true)) return;
       try { setSettings(await call("settings_app_reset")); renderSettings(); toast("คืนค่าแล้ว"); } catch (e) { fail(e); }
     };
   }
@@ -816,15 +806,14 @@ function renderSettings() {
 }
 function profileBar(s) {
   const prof = s.profiles.find((p) => p.id === s.active) || {};
-  const preset = s.presets.find((p) => p.id === prof.preset);
   return `<div class="profile-bar">
     <i class="ph-bold ph-sliders-horizontal" style="font-size:1.3rem;color:var(--accent)"></i>
     <select id="profSel">${s.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === s.active ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
-    <span class="note">ตั้งต้นจาก ${esc(preset ? preset.name : prof.preset)}${prof.changed && prof.changed.length ? ` · ปรับแล้ว ${prof.changed.length} ค่า` : ""}</span>
+    <span class="note">${prof.changed && prof.changed.length ? `ปรับจากค่าเริ่มต้นแล้ว ${prof.changed.length} ค่า` : "ค่าเริ่มต้น"}</span>
     <button class="btn sm" data-p="new"><i class="ph-bold ph-plus"></i>ใหม่</button>
     <button class="btn sm ghost" data-p="dup" title="ทำสำเนา"><i class="ph-bold ph-copy"></i></button>
     <button class="btn sm ghost" data-p="rename" title="เปลี่ยนชื่อ"><i class="ph-bold ph-pencil-simple"></i></button>
-    <button class="btn sm ghost" data-p="reset" title="คืนค่าตาม Preset"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>
+    <button class="btn sm ghost" data-p="reset" title="คืนค่าเริ่มต้น"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>
     <button class="btn sm ghost" data-p="import" title="Import"><i class="ph-bold ph-download-simple"></i></button>
     <button class="btn sm ghost" data-p="export" title="Export"><i class="ph-bold ph-export"></i></button>
     <button class="btn sm ghost danger" data-p="delete" title="ลบ"><i class="ph-bold ph-trash"></i></button>
@@ -832,11 +821,11 @@ function profileBar(s) {
 }
 function groupCard(g, params, values, scope, changed) {
   if (!g) return "";
-  // หัวข้อตรวจ (level) เป็นหัวบล็อก + ค่าที่ตามมาจนถึงหัวข้อถัดไป
+  // สวิตช์หัวข้อตรวจจับ (check) เป็นหัวบล็อก + ค่าที่ตามมาจนถึงหัวข้อถัดไป
   let html = "", block = null;
   const close = () => { if (block) { html += `</div>`; block = null; } };
   for (const p of params) {
-    if (p.kind === "level") { close(); block = p; html += `<div class="check-block ${values[p.key] === "off" ? "off" : ""}" data-check="${p.key}">`; }
+    if (p.kind === "check") { close(); block = p; html += `<div class="check-block ${values[p.key] ? "" : "off"}" data-check="${p.key}">`; }
     html += paramRow(p, values[p.key], scope, changed.has(p.key));
   }
   close();
@@ -844,16 +833,15 @@ function groupCard(g, params, values, scope, changed) {
 }
 function paramRow(p, v, scope, isChanged) {
   let ctl = "";
-  if (p.kind === "level") ctl = `<div class="seg">${["fail", "warn", "off"].map((x) => `<button data-v="${x}" class="${v === x ? "on" : ""}">${LEVEL[x]}</button>`).join("")}</div>`;
-  else if (p.kind === "bool") ctl = `<label class="switch-row"><input type="checkbox" ${v ? "checked" : ""}><span class="switch"></span></label>`;
+  if (p.kind === "bool" || p.kind === "check") ctl = `<label class="switch-row"><input type="checkbox" ${v ? "checked" : ""}><span class="switch"></span></label>`;
   else if (p.kind === "select") ctl = `<select>${p.options.map((o) => `<option value="${esc(o.value)}" ${String(v) === String(o.value) ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select>`;
   else if (p.kind === "number" || p.kind === "int") ctl = `<input type="number" value="${v}" ${p.min != null ? `min="${p.min}"` : ""} ${p.max != null ? `max="${p.max}"` : ""} step="${p.step || (p.kind === "int" ? 1 : "any")}"><span class="unit">${esc(p.unit)}</span>`;
   else if (p.kind === "path") ctl = `<input value="${esc(v)}" placeholder="${esc(p.key === "clip_dir" ? S.settings.default_clip_dir : "")}"><button class="btn sm ghost" data-pick title="เลือกโฟลเดอร์"><i class="ph-bold ph-folder-open"></i></button>`;
   else ctl = `<input value="${esc(v)}" spellcheck="false">${p.unit ? `<span class="unit">${esc(p.unit)}</span>` : ""}`;
   const help = p.help + (p.kind === "number" || p.kind === "int" ? `${p.help ? " · " : ""}ค่าเริ่มต้น ${p.default}${p.unit ? " " + p.unit : ""}` : "");
-  return `<div class="prow ${p.kind === "level" ? "lvl" : ""} ${p.advanced ? "adv" : ""} ${isChanged ? "changed" : ""}" data-key="${p.key}" data-scope="${scope}" data-kind="${p.kind}">
+  return `<div class="prow ${p.kind === "check" ? "lvl" : ""} ${p.advanced ? "adv" : ""} ${isChanged ? "changed" : ""}" data-key="${p.key}" data-scope="${scope}" data-kind="${p.kind}">
     <div class="pl"><b>${esc(p.label)}</b>${help ? `<small>${esc(help)}</small>` : ""}</div>
-    <div class="pc">${ctl}${scope === "profile" ? `<button class="reset" title="คืนค่าตาม Preset"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>` : ""}</div></div>`;
+    <div class="pc">${ctl}${scope === "profile" ? `<button class="reset" title="คืนค่าเริ่มต้น"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>` : ""}</div></div>`;
 }
 let saveTimer = null;
 const pending = { profile: {}, app: {} };
@@ -884,19 +872,18 @@ function refreshRows() {
     if (scope === "profile") row.classList.toggle("changed", changed.has(key));
     const inp = $("input[type=number]", row);
     if (inp && document.activeElement !== inp) inp.value = v;
-    if (row.dataset.kind === "level") {
-      $$(".seg button", row).forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-      row.closest(".check-block") && row.closest(".check-block").classList.toggle("off", v === "off");
+    if (row.dataset.kind === "check" || row.dataset.kind === "bool") {
+      const cb = $("input[type=checkbox]", row);
+      if (cb) cb.checked = !!v;
+      if (row.dataset.kind === "check" && row.closest(".check-block")) row.closest(".check-block").classList.toggle("off", !v);
     }
   });
   const note = $(".profile-bar .note");
-  if (note && prof) note.textContent = note.textContent.replace(/ · ปรับแล้ว \d+ ค่า$/, "") + (prof.changed.length ? ` · ปรับแล้ว ${prof.changed.length} ค่า` : "");
+  if (note && prof) note.textContent = prof.changed.length ? `ปรับจากค่าเริ่มต้นแล้ว ${prof.changed.length} ค่า` : "ค่าเริ่มต้น";
 }
 function bindSettings(panel) {
   panel.onclick = async (e) => {
     const row = e.target.closest(".prow");
-    const seg = e.target.closest(".seg button");
-    if (seg && row) { queueSave(row.dataset.scope, row.dataset.key, seg.dataset.v); $$(".seg button", row).forEach((b) => b.classList.toggle("on", b === seg)); row.closest(".check-block").classList.toggle("off", seg.dataset.v === "off"); return; }
     if (e.target.closest(".reset") && row) { await resetField(row.dataset.key); return; }
     if (e.target.closest("[data-pick]") && row) {
       const p = await call("pick_folder", { initial: $("input", row).value }); if (p) { $("input", row).value = p; queueSave(row.dataset.scope, row.dataset.key, p); }
@@ -909,8 +896,9 @@ function bindSettings(panel) {
     const row = e.target.closest(".prow");
     if (row) {
       const kind = row.dataset.kind;
-      const v = kind === "bool" ? e.target.checked : e.target.value;
+      const v = kind === "bool" || kind === "check" ? e.target.checked : e.target.value;
       if ((kind === "number" || kind === "int") && e.target.value === "") return;
+      if (kind === "check" && row.closest(".check-block")) row.closest(".check-block").classList.toggle("off", !v);
       queueSave(row.dataset.scope, row.dataset.key, v);
       return;
     }
@@ -918,14 +906,11 @@ function bindSettings(panel) {
   };
 }
 async function resetField(key) {
-  // คืนค่าช่องเดียวตาม Preset ที่ Profile นี้ตั้งต้น (ค่าของ Preset โหลดตอนเปิดแอป)
-  const s = S.settings, prof = s.profiles.find((p) => p.id === s.active);
-  const p = s.schema.profile.find((x) => x.key === key);
-  const presetVal = (PRESET_CACHE[prof.preset] || {})[key];
-  queueSave("profile", key, presetVal !== undefined ? presetVal : p.default);
+  // คืนค่าช่องเดียวเป็นค่าเริ่มต้น
+  const p = S.settings.schema.profile.find((x) => x.key === key);
+  queueSave("profile", key, p.default);
   setTimeout(() => renderSettings(), 450);
 }
-const PRESET_CACHE = {};
 async function switchProfile(id) {
   try { setSettings(await call("profile_activate", { id })); renderSettings(); toast(`ใช้ Profile: ${S.settings.profiles.find((p) => p.id === id).name}`); } catch (e) { fail(e); }
 }
@@ -933,14 +918,9 @@ async function profileAction(act) {
   const s = S.settings, prof = s.profiles.find((p) => p.id === s.active);
   try {
     if (act === "new") {
-      const res = await modal(`<h3>Profile ใหม่</h3><label>ชื่อ</label><input id="pName" placeholder="เช่น ช่อง 3 HD / Netflix / โฆษณา">
-        <label>เริ่มจาก Preset มาตรฐาน</label><div class="presets">${s.presets.map((p, i) => `<button class="preset ${i ? "" : "on"}" data-id="${p.id}"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></button>`).join("")}</div>
-        <div class="row"><button class="btn ghost" data-close>ยกเลิก</button></div>`, (c, close) => {
-        $("#pName", c).focus();
-        $$(".preset", c).forEach((b) => (b.onclick = () => close({ name: $("#pName", c).value || b.querySelector("b").textContent, preset: b.dataset.id })));
-      });
-      if (!res) return;
-      setSettings(await call("profile_create", res));
+      const name = await promptBox("Profile ใหม่ (เริ่มจากค่าเริ่มต้น)", "ชื่อ", "");
+      if (!name) return;
+      setSettings(await call("profile_create", { name }));
     } else if (act === "dup") {
       const name = await promptBox("ทำสำเนา Profile", "ชื่อ Profile ใหม่", `${prof.name} (สำเนา)`);
       if (!name) return;
@@ -950,7 +930,7 @@ async function profileAction(act) {
       if (!name) return;
       setSettings(await call("profile_rename", { id: prof.id, name }));
     } else if (act === "reset") {
-      if (!await confirmBox("คืนค่าตาม Preset?", `ทุกค่าใน “${esc(prof.name)}” กลับเป็นค่าของ Preset ที่ตั้งต้น`, "คืนค่า", true)) return;
+      if (!await confirmBox("คืนค่าเริ่มต้น?", `ทุกค่าใน “${esc(prof.name)}” กลับเป็นค่าเริ่มต้น`, "คืนค่า", true)) return;
       setSettings(await call("profile_reset", { id: prof.id }));
     } else if (act === "delete") {
       if (!await confirmBox("ลบ Profile?", `ลบ “${esc(prof.name)}” (โฟลเดอร์ที่ใช้ Profile นี้จะกลับไปใช้ Profile หลัก)`, "ลบ", true)) return;
@@ -969,9 +949,10 @@ async function profileAction(act) {
 }
 function renderAbout(panel) {
   const i = S.info;
-  panel.innerHTML = `<section class="sgroup"><header><i class="ph-bold ph-info"></i><div><h3>Lumaloud ${esc(i.version)}</h3><p>Desktop app ตรวจไฟล์ภาพและเสียง</p></div></header>
+  panel.innerHTML = `<section class="sgroup"><header><i class="ph-bold ph-info"></i><div><h3>Lumaloud ${esc(i.version)}</h3><p>Desktop app วิเคราะห์ไฟล์ภาพและเสียง</p></div></header>
     <dl class="kv" style="padding:6px 0 14px"><dt>โฟลเดอร์ข้อมูล</dt><dd class="mono">${esc(i.data)}</dd><dt>ffmpeg</dt><dd class="mono">${esc(i.ffmpeg)}</dd>
-    <dt>มาตรฐานที่ใช้วัด</dt><dd>ITU-R BS.1770-4 / EBU R128 (Loudness, True Peak 4× oversampling) · EBU Tech 3341/3342 (Momentary / Short-term / LRA) · ITU-R BT.1702 (Flash)</dd>
+    <dt>วิธีวัด</dt><dd>ITU-R BS.1770-4 / EBU R128 (Loudness, True Peak 4× oversampling) · EBU Tech 3341/3342 (Momentary / Short-term / LRA) · ITU-R BT.1702 (Flash)</dd>
+    <dt>ระบบที่เทียบความเข้ากันได้</dt><dd>EBU R128 · EBU R128 s1 · ATSC A/85 · ARIB TR-B32 · Streaming -14 · Podcast -16 · Broadcast legal range</dd>
     <dt>ฟอนต์</dt><dd>Anuphan · Unbounded · JetBrains Mono (SIL Open Font License)</dd></dl>
     <div style="padding-bottom:12px"><button class="btn sm ghost" id="openData"><i class="ph-bold ph-folder-open"></i>เปิดโฟลเดอร์ข้อมูล</button></div></section>`;
   $("#openData").onclick = () => revealPath(i.data);
@@ -979,7 +960,7 @@ function renderAbout(panel) {
 
 // ====================================================================== close / boot
 window.qcCloseRequest = async (busy) => {
-  const ok = await confirmBox("ปิดโปรแกรม?", `ยังตรวจอยู่ ${busy} ไฟล์ — ปิดตอนนี้ได้ ไฟล์ที่ค้างจะตรวจต่อเมื่อเปิดโปรแกรมครั้งหน้า`, "ปิดโปรแกรม", true);
+  const ok = await confirmBox("ปิดโปรแกรม?", `ยังวิเคราะห์อยู่ ${busy} ไฟล์ — ปิดตอนนี้ได้ ไฟล์ที่ค้างจะวิเคราะห์ต่อเมื่อเปิดโปรแกรมครั้งหน้า`, "ปิดโปรแกรม", true);
   if (ok) call("quit");
 };
 
@@ -987,7 +968,7 @@ $("#btnPickFiles").onclick = pickFiles;
 $("#btnAddFolder").onclick = addFolder;
 $("#btnAddFolder2").onclick = addFolder;
 $("#btnClear").onclick = async () => { await call("queue_clear"); poll(true); };
-$("#btnCancelAll").onclick = async () => { if (await confirmBox("ยกเลิกทั้งหมด?", "หยุดทุกไฟล์ที่รอคิว / กำลังตรวจ", "ยกเลิกทั้งหมด", true)) { await call("queue_cancel_all"); poll(true); } };
+$("#btnCancelAll").onclick = async () => { if (await confirmBox("ยกเลิกทั้งหมด?", "หยุดทุกไฟล์ที่รอคิว / กำลังวิเคราะห์", "ยกเลิกทั้งหมด", true)) { await call("queue_cancel_all"); poll(true); } };
 $("#btnPause").onclick = async () => { await call("queue_pause", { paused: !$("#btnPause").dataset.paused }); poll(true); };
 $("#profileQuick").onchange = (e) => switchProfile(e.target.value);
 document.addEventListener("keydown", (e) => {
@@ -1004,12 +985,8 @@ document.addEventListener("keydown", (e) => {
     S.info = st.app;
     $("#appVersion").textContent = `v${st.app.version}`;
     setSettings(st.settings);
-    loadPresetCache();
   } catch (e) { fail(e); }
   route();
   startPolling();
   call("folders").then((fs) => { const on = fs.filter((f) => f.enabled).length; $("#navFolders").hidden = !on; $("#navFolders").textContent = on; }).catch(() => {});
 })();
-async function loadPresetCache() {
-  try { Object.assign(PRESET_CACHE, await call("presets")); } catch (_) { /* optional */ }
-}

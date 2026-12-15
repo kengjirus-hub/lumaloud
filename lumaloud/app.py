@@ -195,17 +195,19 @@ def self_test(out_file: Optional[str] = None) -> int:
     check("ffprobe", lambda: ver(binaries.ffprobe()))
     clip = tmp / "selftest.mxf"
 
-    def qc():
+    def analyze_clip():
         subprocess.run([binaries.ffmpeg(), "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=25:d=3",
                         "-f", "lavfi", "-i", "sine=f=1000:r=48000:d=3", "-c:v", "mpeg2video", "-c:a", "pcm_s16le",
                         "-f", "mxf", str(clip)], check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
                        **NO_WINDOW)
         from .engine.analyze import analyze
-        from .settings import preset_values
-        r = analyze(str(clip), preset_values("ebu_r128"))
+        from .engine.compat import supported
+        from .settings import PROFILE_DEFAULTS
+        r = analyze(str(clip), dict(PROFILE_DEFAULTS))
         p = r["audio"]["programs"][0]
-        return f"{r['verdict']} · {len(r['findings'])} findings · I={p['integrated']} TP={p['true_peak']} · {r['elapsed']} s"
-    check("analyze", qc)
+        return (f"{len(r['findings'])} events · I={p['integrated']} TP={p['true_peak']} · "
+                f"compat={','.join(supported(r['compat'])) or '-'} · {r['elapsed']} s")
+    check("analyze", analyze_clip)
 
     def ui():
         from .api import Api

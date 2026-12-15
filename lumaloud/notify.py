@@ -1,4 +1,4 @@
-"""การแจ้งเตือนของ OS (best-effort — ส่งไม่ได้ก็ไม่กระทบงาน QC)
+"""การแจ้งเตือนของ OS (best-effort — ส่งไม่ได้ก็ไม่กระทบการวิเคราะห์)
 
 macOS   : osascript "display notification" (ส่งข้อความเป็น argv — ไม่ประกอบเป็นโค้ด AppleScript)
 Windows : PowerShell + Windows.UI.Notifications (ข้อความส่งผ่าน environment variable — ไม่ประกอบเป็นคำสั่ง)

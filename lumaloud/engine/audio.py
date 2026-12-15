@@ -2,7 +2,7 @@
 วิเคราะห์สัญญาณเสียง — ทุก "Program" (ชุดเสียงที่วัดร่วมกัน เช่น stereo 1 คู่) วัดพร้อมกันใน ffmpeg รอบเดียวกับภาพ
   ebur128 (ITU-R BS.1770-4 / EBU R128) : Momentary (400 ms) · Short-term (3 s) ทุก 100 ms · Integrated · LRA · True Peak
   astats ทุก 100 ms                     : Sample peak · RMS · DC offset ต่อ channel
-  astats หลัง oversample 4 เท่า          : True Peak ต่อช่วง 100 ms (หาตำแหน่งที่เกิน)
+  astats หลัง oversample 4 เท่า          : True Peak ต่อช่วง 100 ms (กราฟ)
   aphasemeter (2 channel)                : ค่า correlation L/R (-1 = เฟสกลับ)
   silencedetect ต่อ channel             : เสียงขาดสั้นๆ (digital dropout)
 
@@ -189,43 +189,7 @@ def analyze_program(p: Dict[str, Any], workdir: str, st: Dict[str, Any], duratio
                     out.append(finding("silent_channel", None, None, f"{p['channel_labels'][c]} ไม่มีเสียงทั้งไฟล์",
                                        where=p["channel_labels"][c]))
 
-    # ---- loudness
-    tgt, tol = float(st["target_lufs"]), float(st["tolerance_lu"])
-    if i_val is not None and enabled("integrated") and abs(i_val - tgt) > tol + 1e-9:
-        diff = i_val - tgt
-        out.append(finding("integrated", None, None,
-                           f"Integrated {i_val:.1f} LUFS ({'ดังกว่า' if diff > 0 else 'เบากว่า'}เป้า {tgt:g} ±{tol:g} อยู่ {abs(diff):.1f} LU)",
-                           where=where, value=i_val))
-    tp_max = float(st["true_peak_max"])
-    if enabled("true_peak") and not whole_silent:
-        flags = [v > tp_max for v in tp_w]
-        found = False
-        for s, e, a, b in runs(tp_t, flags, STEP, max_gap=0.5):
-            w = clip_window(s, e, lo, hi)
-            if w:
-                found = True
-                pk = max(tp_w[a:b + 1])
-                out.append(finding("true_peak", w[0], w[1], f"True Peak {pk:+.1f} dBTP (สูงสุดที่ยอมรับ {tp_max:+g})",
-                                   where=where, value=round(pk, 1)))
-        if not found and tp_db > tp_max:
-            out.append(finding("true_peak", None, None, f"True Peak {tp_db:+.1f} dBTP (สูงสุดที่ยอมรับ {tp_max:+g})",
-                               where=where, value=tp_db))
-    for key, series, limit_key, dur_key, start_after, name in (
-            ("short_term", ss, "short_term_max", "short_term_min_duration", 2.9, "Short-term"),
-            ("momentary", mm, "momentary_max", "momentary_min_duration", 0.3, "Momentary")):
-        if not enabled(key):
-            continue
-        limit = float(st[limit_key])
-        flags = [t >= start_after and v > limit for t, v in zip(tl, series)]
-        for s, e, a, b in runs(tl, flags, STEP, max_gap=0.2):
-            w = clip_window(s, e, lo, hi)
-            if w and w[1] - w[0] >= float(st[dur_key]) - 1e-6:
-                pk = max(series[a:b + 1])
-                out.append(finding(key, w[0], w[1], f"{name} สูงสุด {pk:.1f} LUFS (เกณฑ์ {limit:g})", where=where,
-                                   value=round(pk, 1)))
-    if enabled("lra") and i_val is not None and lra > float(st["lra_max"]):
-        out.append(finding("lra", None, None, f"LRA {lra:.1f} LU (สูงสุดที่ยอมรับ {float(st['lra_max']):g} LU)",
-                           where=where, value=round(lra, 1)))
+    # ---- Loudness / True Peak / LRA = ค่าที่วัดได้เท่านั้น (เทียบกับมาตรฐานปลายทางใน compat.py)
 
     # ---- เสียงแตก
     clip_thr = float(st["clip_threshold_dbfs"])
