@@ -134,6 +134,9 @@ def _retry(cmd, tries: int = 4) -> None:
             run(cmd)
             return
         except subprocess.CalledProcessError:
+            # detach ครั้งก่อนอาจถอดสำเร็จแล้วแต่รายงานว่าล้ม -> ครั้งถัดไปไม่พบ volume = ถือว่าสำเร็จ
+            if cmd[:2] == ["hdiutil", "detach"] and not Path(str(cmd[2])).exists():
+                return
             if attempt == tries:
                 raise
             print(f"hdiutil ไม่สำเร็จ — ลองใหม่ ({attempt}/{tries - 1})")
