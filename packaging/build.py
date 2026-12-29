@@ -126,6 +126,31 @@ def mac_sign(app: Path) -> None:
     run(["codesign", "--verify", "--deep", "--strict", "--verbose=2", app])
 
 
+def _attached(image: Path) -> bool:
+    import plistlib
+    out = subprocess.run(["hdiutil", "info", "-plist"], capture_output=True)
+    try:
+        imgs = plistlib.loads(out.stdout).get("images", [])
+    except Exception:
+        return False
+    return any(Path(i.get("image-path", "")).resolve() == Path(image).resolve() for i in imgs)
+
+
+def _detach(dev: str, image: Path, tries: int = 6) -> None:
+    """ถอด disk image ด้วย device (/dev/diskN) จนกว่า image จะไม่ถูก attach แล้ว
+    บน runner บางเครื่อง unmount สำเร็จแต่ eject ล้ม ("Resource busy") ทำให้ convert ต่อไม่ได้ -> รอ / ใช้ -force"""
+    import time
+    for attempt in range(1, tries + 1):
+        if not _attached(image):
+            return
+        cmd = ["hdiutil", "detach", dev] + (["-force"] if attempt >= 3 else [])
+        print("+ " + " ".join(cmd), flush=True)
+        subprocess.run(cmd)
+        time.sleep(2 * attempt)
+    if _attached(image):
+        raise SystemExit(f"ถอด disk image ไม่สำเร็จ: {image}")
+
+
 def _retry(cmd, tries: int = 4) -> None:
     """hdiutil ล้มด้วย "Resource busy" ได้เป็นครั้งคราว (Spotlight / XProtect สแกนไฟล์ใหม่)"""
     import time
@@ -134,9 +159,6 @@ def _retry(cmd, tries: int = 4) -> None:
             run(cmd)
             return
         except subprocess.CalledProcessError:
-            # detach ครั้งก่อนอาจถอดสำเร็จแล้วแต่รายงานว่าล้ม -> ครั้งถัดไปไม่พบ volume = ถือว่าสำเร็จ
-            if cmd[:2] == ["hdiutil", "detach"] and not Path(str(cmd[2])).exists():
-                return
             if attempt == tries:
                 raise
             print(f"hdiutil ไม่สำเร็จ — ลองใหม่ ({attempt}/{tries - 1})")
@@ -182,8 +204,10 @@ def mac_dmg(app: Path, icons: Path) -> Path:
     # mount ที่ /Volumes ตามปกติ (Finder ต้องมองเห็นเป็น disk จึงจัดหน้าต่างได้)
     out = subprocess.run(["hdiutil", "attach", str(rw), "-readwrite", "-noverify", "-noautoopen", "-plist"],
                          check=True, capture_output=True)
-    mnt = Path(next(e["mount-point"] for e in plistlib.loads(out.stdout)["system-entities"] if e.get("mount-point")))
-    print(f"mounted {mnt}")
+    ents = plistlib.loads(out.stdout)["system-entities"]
+    mnt = Path(next(e["mount-point"] for e in ents if e.get("mount-point")))
+    dev = min((e["dev-entry"] for e in ents if e.get("dev-entry")), key=len)      # /dev/diskN (ทั้ง image)
+    print(f"mounted {mnt} ({dev})")
     try:
         # จัดหน้าต่าง Finder (ต้องมีสิทธิ์ควบคุม Finder — ไม่ได้ก็ข้าม ได้ .dmg ที่ใช้งานได้เหมือนเดิม)
         #   ครั้งแรก macOS จะถามสิทธิ์ "ควบคุม Finder" (Automation) — ไม่ตอบใน 60 วินาที = ข้าม · QC_DMG_LAYOUT=0 = ไม่จัดเลย
@@ -210,7 +234,7 @@ def mac_dmg(app: Path, icons: Path) -> Path:
             raise SystemExit("ใส่ไอคอนของ volume ไม่สำเร็จ")
         run(["sync"])
     finally:
-        _retry(["hdiutil", "detach", mnt])
+        _detach(dev, rw)
     _retry(["hdiutil", "convert", rw, "-format", "UDZO", "-imagekey", "zlib-level=9", "-o", dmg])
     rw.unlink(missing_ok=True)
     ident, profile = os.environ.get("QC_MAC_SIGN_IDENTITY"), os.environ.get("QC_NOTARY_PROFILE")
