@@ -92,7 +92,7 @@ function tc(sec, fps) {
 const num = (v, d = 1, unit = "") => (v == null || isNaN(v) ? "-" : `${Number(v).toFixed(d)}${unit}`);
 
 const CAT = { video: "ภาพ", audio: "เสียง", file: "ไฟล์" };
-const COMPAT = { ok: "รองรับ", no: "ไม่รองรับ", na: "ประเมินไม่ได้" };
+const COMPAT = { ok: "รองรับ", no: "ไม่รองรับ", na: "ไม่มีข้อมูล" };
 const compatText = (names) => (names == null ? "" : names.length ? names.join(", ") : "ยังไม่รองรับระบบใด");
 
 // ====================================================================== state
@@ -214,7 +214,7 @@ function jobHtml(j) {
   else if (j.status === "cancelled") status = `<span>ยกเลิกแล้ว</span>`;
   else if (j.status === "error") status = `<span class="pill error">วิเคราะห์ไม่สำเร็จ</span>`;
   else if (j.status === "done") {
-    status = `<span class="pill">${j.events ? `พบ ${j.events} เหตุการณ์` : "ไม่พบเหตุการณ์"}</span>`;
+    status = `<span class="pill">${j.events ? `พบ ${j.events} จุด` : "ไม่พบจุดที่ต้องดู"}</span>`;
     if (j.compat) status += `<span class="pill compat" title="รองรับการนำไปใช้กับ"><i class="ph ph-plugs-connected"></i>${esc(compatText(j.compat))}</span>`;
   }
   return `${jobIcon(j)}
@@ -313,7 +313,7 @@ function renderFolders(fs) {
       </div>
       <div class="folder-stats"><span class="pill">${state}</span>
         ${f.files != null ? `<span class="pill">${f.files} ไฟล์</span>` : ""}
-        ${f.waiting ? `<span class="pill warn">รอไฟล์นิ่ง ${f.waiting}</span>` : ""}
+        ${f.waiting ? `<span class="pill warn">รอ copy เสร็จ ${f.waiting}</span>` : ""}
         ${f.last_scan ? `<span class="pill">สแกน ${fmtWhen(f.last_scan)}</span>` : ""}</div>
       <div class="folder-row">
         <select data-act="profile" title="Profile ที่ใช้วิเคราะห์ไฟล์ในโฟลเดอร์นี้">
@@ -353,7 +353,7 @@ let histTimer = null;
 async function loadHistory() {
   try {
     const d = await call("reports", { q: S.histFilter.q, kind: S.histFilter.kind, limit: 500 });
-    $("#historyInfo").textContent = `วิเคราะห์แล้ว ${d.stats.total} ไฟล์ · พบเหตุการณ์ ${d.stats.events} · ไม่พบเหตุการณ์ ${d.stats.clean}` +
+    $("#historyInfo").textContent = `วิเคราะห์แล้ว ${d.stats.total} ไฟล์ · มีจุดที่พบ ${d.stats.events} · ไม่พบ ${d.stats.clean}` +
       (d.stats.error ? ` · ไม่สำเร็จ ${d.stats.error}` : "") + (d.total > d.reports.length ? ` · แสดง ${d.reports.length} จาก ${d.total}` : "");
     $("#historyEmpty").hidden = d.reports.length > 0;
     $("#historyTable").parentElement.hidden = !d.reports.length;
@@ -431,7 +431,7 @@ function renderReport() {
       <div class="hero-acts">
         <button class="btn primary sm" data-x="html"><i class="ph-bold ph-file-html"></i>Export รายงาน</button>
         <div style="display:flex;gap:6px">
-          <button class="btn sm ghost" data-x="csv" title="เหตุการณ์ที่พบ (Excel)"><i class="ph-bold ph-file-csv"></i>CSV</button>
+          <button class="btn sm ghost" data-x="csv" title="จุดที่พบ (Excel)"><i class="ph-bold ph-file-csv"></i>CSV</button>
           <button class="btn sm ghost" data-x="json" title="ข้อมูลเต็ม"><i class="ph-bold ph-file-code"></i>JSON</button>
         </div>
         <button class="btn sm ghost" id="btnRecheck"><i class="ph-bold ph-arrow-clockwise"></i>วิเคราะห์อีกครั้ง</button>
@@ -443,18 +443,27 @@ function renderReport() {
       <div class="card" id="cardPreview">
         <h3><i class="ph-bold ph-play-circle"></i>Preview<span class="grow"></span>
           <select id="chSel" hidden title="เลือกฟังทีละ channel"></select></h3>
-        <div class="player" id="player"></div>
+        <div class="player-row ${(r.audio && r.audio.programs || []).length ? "" : "no-meter"}">
+          <div class="player" id="player"></div>
+          ${(r.audio && r.audio.programs || []).length ? `<div class="lmeter" id="lmeter" title="Loudness meter: ค่าที่วัดจากไฟล์ต้นฉบับ ตามตำแหน่งที่กำลังเล่น">
+            <div class="lm-head"><span>Loudness</span><select id="lmProg" ${r.audio.programs.length > 1 ? "" : "hidden"}>${r.audio.programs.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("")}</select></div>
+            <canvas id="lmCanvas"></canvas>
+            <div class="lm-read"><div><span>M</span><b id="lmM">-</b></div><div><span>S</span><b id="lmS">-</b></div>
+              <div><span>I</span><b id="lmI">-</b></div><div><span>TP สูงสุด</span><b id="lmTP">-</b></div></div>
+            <div class="lm-note" id="lmNote"></div>
+          </div>` : ""}
+        </div>
         <div class="player-bar"><span class="tc" id="ptc">${tc(0, fps)}</span>
-          <button class="btn sm ghost" id="prevF" title="เหตุการณ์ก่อนหน้า (J)"><i class="ph-bold ph-skip-back"></i></button>
-          <button class="btn sm ghost" id="nextF" title="เหตุการณ์ถัดไป (K)"><i class="ph-bold ph-skip-forward"></i></button>
+          <button class="btn sm ghost" id="prevF" title="จุดก่อนหน้า (J)"><i class="ph-bold ph-skip-back"></i></button>
+          <button class="btn sm ghost" id="nextF" title="จุดถัดไป (K)"><i class="ph-bold ph-skip-forward"></i></button>
           <span class="muted" id="pnote"></span></div>
         <div class="timeline" id="tl" title="คลิกเพื่อกระโดดไปเวลานั้น"></div>
       </div>
-      <div class="card"><h3><i class="ph-bold ph-list-bullets"></i>สรุปเหตุการณ์</h3><div id="summary"></div></div>
+      <div class="card"><h3><i class="ph-bold ph-list-bullets"></i>สรุปจุดที่พบ</h3><div id="summary"></div></div>
     </div>
     ${(r.audio && r.audio.programs || []).length ? `<div class="card"><h3><i class="ph-bold ph-speaker-high"></i>Loudness</h3><div id="audio"></div></div>` : ""}
     ${r.video ? `<div class="card"><h3><i class="ph-bold ph-monitor"></i>สัญญาณภาพ</h3><div id="video"></div></div>` : ""}
-    <div class="card"><h3><i class="ph-bold ph-map-pin-line"></i>เหตุการณ์ที่พบ <span class="muted" id="fcount"></span><span class="grow"></span>
+    <div class="card"><h3><i class="ph-bold ph-map-pin-line"></i>จุดที่พบ <span class="muted" id="fcount"></span><span class="grow"></span>
       <div class="chips" id="fcat"><button data-c="" class="on">ทั้งหมด</button><button data-c="video">ภาพ</button><button data-c="audio">เสียง</button><button data-c="file">ไฟล์</button></div></h3>
       <div id="findings"></div></div>
     <div class="card"><h3><i class="ph-bold ph-info"></i>ข้อมูลไฟล์</h3><div id="finfo"></div></div>
@@ -464,7 +473,7 @@ function renderReport() {
   $("#btnRecheck").onclick = async () => { try { await call("report_recheck", { id: r.id, profile: $("#profileQuick").value }); toast("เพิ่มเข้าคิวแล้ว"); poll(true); } catch (e) { fail(e); } };
   $("#btnRevealSrc").onclick = () => revealPath(r.path);
   renderSummary(); renderAudio(); renderVideo(); renderFindings(""); renderInfo(); renderCompat();
-  setupPlayer(); renderTimeline();
+  setupPlayer(); renderTimeline(); setupMeter(r);
   $("#fcat").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; $$("#fcat button").forEach((x) => x.classList.toggle("on", x === b)); renderFindings(b.dataset.c); };
 }
 
@@ -473,7 +482,7 @@ function renderSummary() {
   if (!el) return;
   const sm = r.summary || [];
   if (!sm.length) {
-    el.innerHTML = r.error ? `<p class="muted">-</p>` : `<div class="none-big"><i class="ph-bold ph-check-circle"></i>ไม่พบเหตุการณ์ในหัวข้อที่เปิดไว้</div>
+    el.innerHTML = r.error ? `<p class="muted">-</p>` : `<div class="none-big"><i class="ph-bold ph-check-circle"></i>ไม่พบจุดที่ต้องดูในหัวข้อที่เปิดไว้</div>
       <p class="muted">วิเคราะห์แล้ว: ภาพ ${r.video ? "✓" : "–"} · เสียง ${(r.audio && r.audio.programs || []).length ? "✓" : "–"}</p>`;
     return;
   }
@@ -500,8 +509,8 @@ function renderAudio() {
         ${p.sample_peak != null ? `<span class="pill">Sample peak ${num(p.sample_peak, 1)} dBFS</span>` : ""}</div>
       <div class="meters">
         <div class="meter"><span>Integrated</span><b>${num(p.integrated, 1)}</b><small>LUFS</small></div>
-        <div class="meter"><span>Short-term สูงสุด</span><b>${num(p.short_term_max, 1)}</b><small>LUFS · หน้าต่าง 3 s</small></div>
-        <div class="meter"><span>Momentary สูงสุด</span><b>${num(p.momentary_max, 1)}</b><small>LUFS · หน้าต่าง 400 ms</small></div>
+        <div class="meter"><span>Short-term สูงสุด</span><b>${num(p.short_term_max, 1)}</b><small>LUFS · ช่วง 3 วินาที</small></div>
+        <div class="meter"><span>Momentary สูงสุด</span><b>${num(p.momentary_max, 1)}</b><small>LUFS · ช่วง 0.4 วินาที</small></div>
         <div class="meter"><span>True Peak</span><b>${num(p.true_peak, 1)}</b><small>dBTP</small></div>
         <div class="meter"><span>LRA</span><b>${num(p.lra, 1)}</b><small>LU</small></div>
       </div>
@@ -538,7 +547,7 @@ function drawLoudness(cv, p) {
   line(tl.m, css("--muted") + "88", 1);
   line(tl.s, css("--accent"), 2);
   if (tl.tp) line(tl.tp, css("--audio") + "aa", 1);
-  // ค่า Integrated ที่วัดได้ของชุดเสียงนี้ (อ้างอิง ไม่ใช่เกณฑ์)
+  // ค่า Integrated ที่วัดได้ของแทร็กเสียงนี้ (เส้นอ้างอิง)
   if (p.integrated != null) { g.strokeStyle = css("--text") + "99"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(L, y(p.integrated)); g.lineTo(w - R, y(p.integrated)); g.stroke(); g.setLineDash([]); }
   g.fillStyle = css("--dim");
   const vfps = ((S.report.info || {}).video || {}).fps;
@@ -563,7 +572,7 @@ function renderVideo() {
     ["พิกเซลนอกช่วง 16–235 สูงสุด", s.brng_max_pct != null ? `${s.brng_max_pct}%` : "-"],
     ["Temporal outlier สูงสุด", s.tout_max_pct != null ? `${s.tout_max_pct}%` : "-"],
     ["Flash ถี่", s.flash_events ?? 0],
-    ["Field order", `${v.scan || "-"}${fd ? ` · ภาพจริง ${fd.detected === "unknown" ? "ไม่ชัดเจน" : fd.detected}` : ""}`],
+    ["Field order", `${v.scan || "-"}${fd ? ` · ตรวจจากภาพ ${fd.detected === "unknown" ? "ไม่ชัดเจน" : fd.detected}` : ""}`],
   ];
   if (s.cadence) items.push(["เฟรมซ้ำเป็นจังหวะ", `1 ใน ${s.cadence.period} เฟรม (${s.cadence.dup_rate_pct}%)`]);
   el.innerHTML = `<div class="stats">${items.map(([k, val]) => `<div class="stat"><span>${k}</span><b>${esc(val)}</b></div>`).join("")}</div>
@@ -650,16 +659,16 @@ function loadThumbs(el, rid) {
   $$("img.thumb[data-t]", el).forEach((i) => thumbObs.observe(i));
 }
 
-// ---- รองรับการนำไปใช้กับระบบไหน (เทียบค่าที่วัดได้กับเกณฑ์ของแต่ละมาตรฐาน)
+// ---- รองรับการนำไปใช้กับระบบไหน (เทียบค่าที่วัดได้กับค่ามาตรฐานของแต่ละระบบ)
 function renderCompat() {
   const el = $("#compat"); if (!el) return;
   const list = S.report.compat || [];
   el.innerHTML = `<div class="compat-list">${list.map((c) => `<div class="compat-item ${c.status}">
       <div class="ci-head"><span class="ci-st"><i class="ph-bold ${c.status === "ok" ? "ph-check-circle" : c.status === "no" ? "ph-x-circle" : "ph-minus-circle"}"></i>${COMPAT[c.status] || c.status}</span>
         <b>${esc(c.name)}</b><span class="muted">${esc(c.use)}</span></div>
-      ${c.rows.length ? `<dl class="ci-rows">${c.rows.map((x) => `<dt>${esc(x.label)}</dt><dd class="${x.ok ? "" : "off"}">${esc(x.got)} <small>เกณฑ์ ${esc(x.need)}</small></dd>`).join("")}</dl>`
+      ${c.rows.length ? `<dl class="ci-rows">${c.rows.map((x) => `<dt>${esc(x.label)}</dt><dd class="${x.ok ? "" : "off"}">${esc(x.got)} <small>มาตรฐาน ${esc(x.need)}</small></dd>`).join("")}</dl>`
         : `<p class="muted">${esc(c.note)}</p>`}</div>`).join("")}</div>
-    <p class="muted" style="margin:12px 0 0;font-size:.8rem">เทียบค่าที่วัดได้กับเกณฑ์ของแต่ละระบบ · เป็นข้อมูลประกอบการนำไปใช้ ไม่ใช่ผลตัดสินไฟล์</p>`;
+    <p class="muted" style="margin:12px 0 0;font-size:.8rem">เทียบค่าที่วัดได้กับค่ามาตรฐานของแต่ละระบบ เพื่อดูว่านำไฟล์ไปใช้กับระบบไหนได้บ้าง</p>`;
 }
 
 function renderInfo() {
@@ -670,11 +679,11 @@ function renderInfo() {
     ["Scan / Field order", `${v.scan} (${v.field_order || "-"})`], ["Pixel format", `${v.pix_fmt} · ${v.chroma} · ${v.bit_depth}-bit`],
     ["Color", [v.color_range, v.color_space, v.color_primaries, v.color_transfer].filter(Boolean).join(" · ") || "-"]);
   (i.audio || []).forEach((a) => rows.push([`Audio A${a.order + 1}`, `${a.codec} · ${a.sample_rate} Hz · ${a.channels} ch${a.layout ? ` (${a.layout})` : ""}${a.bit_depth ? ` · ${a.bit_depth}-bit` : ""}${a.language ? ` · ${a.language}` : ""}${a.duration ? ` · ${num(a.duration, 2)} s` : ""}`]));
-  rows.push(["ชุดเสียงที่วัด", ((r.audio || {}).programs || []).map((p) => p.label).join(" · ") || "-"]);
+  rows.push(["แทร็กเสียงที่วัด", ((r.audio || {}).programs || []).map((p) => p.label).join(" · ") || "-"]);
   el.innerHTML = `<dl class="kv">${rows.map(([k, val]) => `<dt>${esc(k)}</dt><dd>${esc(val)}</dd>`).join("")}</dl>`;
 }
 
-// ---- timeline (แถบรวมทุกเหตุการณ์ · สีตามหมวด)
+// ---- timeline (แถบรวมทุกจุดที่พบ · สีตามหมวด)
 function renderTimeline() {
   const r = S.report, el = $("#tl");
   const dur = (r.info || {}).duration;
@@ -719,7 +728,7 @@ async function setupPlayer() {
       return false;
     }
     box.innerHTML = `<div class="ph-msg"><i class="ph ph-film-slate" style="font-size:2.2rem"></i>
-      ${st.error ? `<span>${esc(st.error)}</span>` : "<span>สร้าง Preview เพื่อดูภาพ / ฟังเสียง และกระโดดไปจุดที่พบเหตุการณ์</span>"}
+      ${st.error ? `<span>${esc(st.error)}</span>` : "<span>สร้าง Preview เพื่อดูภาพ / ฟังเสียง และกระโดดไปยังจุดที่พบ</span>"}
       <button class="btn primary sm" id="mkPrev"><i class="ph-bold ph-play"></i>สร้าง Preview</button></div>`;
     $("#mkPrev").onclick = async () => { show(await call("preview", { id: r.id, start: true })); waitPreview(); };
     return true;
@@ -736,7 +745,7 @@ async function setupPlayer() {
   const timed = (r.findings || []).filter((f) => f.start != null).map((f) => f.start).sort((a, b) => a - b);
   $("#nextF").onclick = () => { const now = player ? player.currentTime : -1; const t = timed.find((x) => x > now + 0.05); if (t != null) seek(t); };
   $("#prevF").onclick = () => { const now = player ? player.currentTime : 0; const t = [...timed].reverse().find((x) => x < now - 0.3); if (t != null) seek(t); };
-  $("#pnote").textContent = timed.length ? `${timed.length} เหตุการณ์` : "";
+  $("#pnote").textContent = timed.length ? `${timed.length} จุด` : "";
 }
 async function loadChannels() {
   const r = S.report, sel = $("#chSel");
@@ -756,8 +765,93 @@ async function loadChannels() {
 }
 function seek(t) {
   t = Math.max(0, t);
+  meterT = t;
   if (player) { if (player.readyState >= 1) player.currentTime = t; else pendingSeek = t; player.play().catch(() => {}); }
   else { pendingSeek = t; const b = $("#mkPrev"); if (b) b.click(); else toast(`เวลา ${tc(t)}`); }
+}
+
+// ---- Loudness meter ระหว่างเล่น Preview
+// ค่ามาจากการวัดไฟล์ต้นฉบับทุก 100 ms (ebur128 + astats) ตามเวลาที่กำลังเล่น — ไม่ได้วัดจากเสียงของ Preview
+// แถบ channel = Sample peak (dBFS) · แถบ M / S = Momentary / Short-term (LUFS) · ตัวเลข I = Integrated สะสมถึงตอนนี้
+let meterT = 0, meterRaf = 0;
+const LM_LO = -60;
+function meterFromTimeline(p) {
+  // รายงานรุ่นเก่า (ไม่มีไฟล์ meter): ใช้ข้อมูลกราฟที่ละเอียดน้อยกว่า
+  const tl = p.timeline || {};
+  if (!tl.t || !tl.t.length) return null;
+  const step = tl.step || 0.1, n = Math.ceil((tl.t[tl.t.length - 1] + step) / step);
+  const fill = (vals) => { const a = new Array(n).fill(-700); tl.t.forEach((t, i) => { const k = Math.floor(t / step + 1e-6); if (k < n) a[k] = Math.round(vals[i] * 10); }); return a; };
+  return { step, n, m: fill(tl.m), s: fill(tl.s), tp: fill(tl.tp || tl.m.map(() => -70)), i: new Array(n).fill(p.integrated == null ? -700 : Math.round(p.integrated * 10)),
+    peak: [], coarse: true };
+}
+async function setupMeter(r) {
+  cancelAnimationFrame(meterRaf); meterT = 0;
+  const box = $("#lmeter"); if (!box) return;
+  let data = null;
+  try { data = await call("meter", { id: r.id }); } catch (_) { /* ใช้กราฟแทน */ }
+  if (S.report !== r) return;
+  const progs = r.audio.programs, sel = $("#lmProg"), cv = $("#lmCanvas");
+  const tracks = {};
+  for (const p of progs) {
+    const m = (data && data[String(p.id)]) || meterFromTimeline(p);
+    if (!m) continue;
+    let mx = -700; m.tpMax = m.tp.map((v) => (mx = Math.max(mx, v)));     // True Peak สูงสุดถึงตอนนี้
+    m.labels = (p.channel_labels || []).map((l) => l.replace(/^A\d+ /, ""));
+    tracks[p.id] = m;
+  }
+  const disp = {}, hold = {};
+  let last = performance.now(), dims = "";
+  const fmt = (v) => (v == null || v <= -699 ? "-∞" : (v / 10).toFixed(1));
+  const frame = (now) => {
+    if (S.report !== r || S.view !== "report" || !document.body.contains(cv)) return;
+    meterRaf = requestAnimationFrame(frame);
+    const dt = Math.min(0.2, (now - last) / 1000); last = now;
+    const m = tracks[sel.value];
+    if (!m) { $("#lmNote").textContent = "ไม่มีข้อมูลเสียง"; return; }
+    const t = player ? player.currentTime : meterT;
+    const k = Math.max(0, Math.min(m.n - 1, Math.floor(t / m.step + 1e-6)));
+    const playing = player && !player.paused;
+    // แถบที่จะวาด: channel peak + M + S
+    const bars = [...m.peak.map((a, c) => ({ key: `c${c}`, label: m.labels[c] || `Ch${c + 1}`, v: a[k] / 10, kind: "ch" })),
+      { key: "M", label: "M", v: m.m[k] / 10, kind: "lu" }, { key: "S", label: "S", v: m.s[k] / 10, kind: "lu" }];
+    for (const b of bars) {
+      // ปล่อยแถบลงช้าๆ (20 dB/s) และค้างค่าสูงสุดไว้ 1.5 วินาที แบบมิเตอร์ทั่วไป — หยุดเล่น = แสดงค่า ณ ตำแหน่งนั้นตรงๆ
+      const d = disp[b.key] ?? LM_LO;
+      disp[b.key] = playing ? Math.max(b.v, d - 20 * dt) : b.v;
+      const h = hold[b.key];
+      if (!h || b.v >= h.v || !playing || now - h.at > 1500) hold[b.key] = { v: b.v, at: now };
+    }
+    $("#lmM").textContent = fmt(m.m[k]); $("#lmS").textContent = fmt(m.s[k]);
+    $("#lmI").textContent = fmt(m.i[k]); $("#lmTP").textContent = fmt(m.tpMax[k]);
+    $("#lmNote").textContent = m.coarse ? "ผลวิเคราะห์รุ่นเก่า: ค่าละเอียดน้อย · วิเคราะห์อีกครั้งเพื่อดูแบบละเอียด" : "";
+    // วาด
+    const w = cv.clientWidth, hgt = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (dims !== `${w}x${hgt}x${dpr}`) { cv.width = w * dpr; cv.height = hgt * dpr; dims = `${w}x${hgt}x${dpr}`; }
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hgt);
+    const T = 4, B = 16, Lp = 24, H = hgt - T - B;
+    const y = (v) => T + (1 - (Math.max(LM_LO, Math.min(0, v)) - LM_LO) / -LM_LO) * H;
+    g.font = `9px ${css("--mono")}`; g.fillStyle = css("--dim"); g.strokeStyle = css("--chart-grid"); g.lineWidth = 1;
+    for (const v of [0, -6, -12, -18, -24, -30, -40, -50, -60]) { g.fillText(String(v), 0, y(v) + 3); g.beginPath(); g.moveTo(Lp - 3, y(v)); g.lineTo(w, y(v)); g.stroke(); }
+    const nCh = m.peak.length, gap = 3, groupGap = nCh ? 8 : 0;
+    const bw = Math.max(4, Math.min(18, (w - Lp - groupGap - gap * (bars.length - 1)) / bars.length));
+    let x = Lp;
+    const grad = g.createLinearGradient(0, y(0), 0, y(LM_LO));
+    grad.addColorStop(0, css("--fail")); grad.addColorStop(0.05, css("--warn")); grad.addColorStop(0.15, css("--accent")); grad.addColorStop(1, css("--accent"));
+    bars.forEach((b, i) => {
+      if (i === nCh && nCh) x += groupGap;
+      g.fillStyle = css("--card2"); g.fillRect(x, T, bw, H);
+      const v = disp[b.key];
+      g.fillStyle = b.kind === "ch" ? grad : css("--audio");
+      if (v > LM_LO) g.fillRect(x, y(v), bw, y(LM_LO) - y(v));
+      const h = hold[b.key];
+      if (h && h.v > LM_LO) { g.fillStyle = css("--text"); g.fillRect(x, y(h.v) - 1, bw, 2); }
+      g.fillStyle = css("--muted"); g.textAlign = "center";
+      g.fillText(b.label.length > 4 ? b.label.slice(0, 4) : b.label, x + bw / 2, hgt - 4); g.textAlign = "left";
+      x += bw + gap;
+    });
+  };
+  if (Object.keys(tracks).length) meterRaf = requestAnimationFrame(frame);
+  else $("#lmNote").textContent = "ไม่มีข้อมูลเสียง";
 }
 
 async function exportReport(fmt) {
@@ -952,7 +1046,7 @@ function renderAbout(panel) {
   panel.innerHTML = `<section class="sgroup"><header><i class="ph-bold ph-info"></i><div><h3>Lumaloud ${esc(i.version)}</h3><p>Desktop app วิเคราะห์ไฟล์ภาพและเสียง</p></div></header>
     <dl class="kv" style="padding:6px 0 14px"><dt>โฟลเดอร์ข้อมูล</dt><dd class="mono">${esc(i.data)}</dd><dt>ffmpeg</dt><dd class="mono">${esc(i.ffmpeg)}</dd>
     <dt>วิธีวัด</dt><dd>ITU-R BS.1770-4 / EBU R128 (Loudness, True Peak 4× oversampling) · EBU Tech 3341/3342 (Momentary / Short-term / LRA) · ITU-R BT.1702 (Flash)</dd>
-    <dt>ระบบที่เทียบความเข้ากันได้</dt><dd>EBU R128 · EBU R128 s1 · ATSC A/85 · ARIB TR-B32 · Streaming -14 · Podcast -16 · Broadcast legal range</dd>
+    <dt>ระบบที่เทียบความเข้ากันได้</dt><dd>EBU R128 · EBU R128 s1 · ATSC A/85 · ARIB TR-B32 · Streaming -14 · Podcast -16 · Broadcast Safe</dd>
     <dt>ฟอนต์</dt><dd>Anuphan · Unbounded · JetBrains Mono (SIL Open Font License)</dd></dl>
     <div style="padding-bottom:12px"><button class="btn sm ghost" id="openData"><i class="ph-bold ph-folder-open"></i>เปิดโฟลเดอร์ข้อมูล</button></div></section>`;
   $("#openData").onclick = () => revealPath(i.data);

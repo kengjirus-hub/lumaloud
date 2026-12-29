@@ -119,7 +119,7 @@ class Api:
                 self._notifier(f"วิเคราะห์ไม่สำเร็จ · {job['name']}", job.get("error") or "")
                 return
             titles = [s["title"] for s in (report or {}).get("summary") or []][:3]
-            parts = [" · ".join(titles) if titles else "ไม่พบเหตุการณ์"]
+            parts = [" · ".join(titles) if titles else "ไม่พบจุดที่ต้องดู"]
             ok = job.get("compat") or []
             parts.append(f"รองรับ: {', '.join(ok)}" if ok else "ยังไม่รองรับระบบใดในรายการ")
             self._notifier(f"วิเคราะห์เสร็จ · {job['name']}", "\n".join(parts))
@@ -260,6 +260,10 @@ class Api:
         r = self._load(id)
         r["source_ok"] = bool(r.get("path") and os.path.isfile(r["path"]))
         return r
+
+    def _h_meter(self, id: str) -> Optional[Dict[str, Any]]:
+        """ค่า Loudness meter ทุก 100 ms ของทุกแทร็กเสียง (None = รายงานรุ่นเก่า ใช้กราฟแทน)"""
+        return self._store.load_meter(id)
 
     def _h_reports_delete(self, ids: List[str]) -> int:
         return self._store.delete_reports([str(i) for i in ids or []])

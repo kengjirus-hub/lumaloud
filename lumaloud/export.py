@@ -1,4 +1,4 @@
-"""รายงานผลวิเคราะห์เป็นไฟล์: HTML (เปิด/พิมพ์เป็น PDF ได้) · CSV (เหตุการณ์ที่พบ) · JSON (ข้อมูลเต็ม)"""
+"""รายงานผลวิเคราะห์เป็นไฟล์: HTML (เปิด/พิมพ์เป็น PDF ได้) · CSV (จุดที่พบ) · JSON (ข้อมูลเต็ม)"""
 from __future__ import annotations
 
 import csv
@@ -12,7 +12,7 @@ from . import APP_TITLE, __version__
 from .engine import compat
 from .engine.checks import tc
 
-COMPAT_TH = {"ok": "รองรับ", "no": "ไม่รองรับ", "na": "ประเมินไม่ได้"}
+COMPAT_TH = {"ok": "รองรับ", "no": "ไม่รองรับ", "na": "ไม่มีข้อมูล"}
 
 
 def _fps(r: Dict[str, Any]):
@@ -65,7 +65,7 @@ def to_html(r: Dict[str, Any]) -> str:
                      f"<td>{fmt(p.get('phase_avg'))}</td></tr>")
     comp = []
     for c in _compat(r):
-        detail = "<br>".join(f"{e(x['label'])}: {e(x['got'])} <span class='need'>(เกณฑ์ {e(x['need'])})</span>"
+        detail = "<br>".join(f"{e(x['label'])}: {e(x['got'])} <span class='need'>(มาตรฐาน {e(x['need'])})</span>"
                              for x in c["rows"]) or e(c.get("note"))
         comp.append(f"<tr class='{e(c['status'])}'><td><b>{e(c['name'])}</b><br><span class='need'>{e(c['use'])}</span></td>"
                     f"<td class='st'>{e(COMPAT_TH.get(c['status'], c['status']))}</td><td>{detail}</td></tr>")
@@ -92,9 +92,9 @@ tr.ok td.st{{color:#1f9d55}} tr.no td.st{{color:#b4541a}} tr.na td.st{{color:#88
 <h1>{e(r.get('name'))}</h1>
 <table class="facts">{''.join(f'<tr><td>{e(k)}</td><td>{e(val)}</td></tr>' for k, val in facts)}</table>
 <h2>Loudness</h2>
-<table><tr><th>ชุดเสียง</th><th>Integrated</th><th>Short-term สูงสุด</th><th>Momentary สูงสุด</th><th>True Peak</th><th>LRA</th><th>Phase เฉลี่ย</th></tr>{''.join(progs) or '<tr><td colspan=7>ไม่มีเสียง</td></tr>'}</table>
-<h2>เหตุการณ์ที่พบ ({len(r.get('findings') or [])})</h2>
-<table><tr><th>หัวข้อ</th><th>เริ่ม</th><th>จบ</th><th>ตำแหน่ง</th><th>รายละเอียด</th></tr>{''.join(rows) or '<tr><td colspan=5>ไม่พบเหตุการณ์</td></tr>'}</table>
+<table><tr><th>แทร็กเสียง</th><th>Integrated</th><th>Short-term สูงสุด</th><th>Momentary สูงสุด</th><th>True Peak</th><th>LRA</th><th>Phase เฉลี่ย</th></tr>{''.join(progs) or '<tr><td colspan=7>ไม่มีเสียง</td></tr>'}</table>
+<h2>จุดที่พบ ({len(r.get('findings') or [])})</h2>
+<table><tr><th>หัวข้อ</th><th>เริ่ม</th><th>จบ</th><th>ตำแหน่ง</th><th>รายละเอียด</th></tr>{''.join(rows) or '<tr><td colspan=5>ไม่พบ</td></tr>'}</table>
 {f'<h2>รองรับการนำไปใช้กับ</h2><table><tr><th>ระบบ / มาตรฐาน</th><th></th><th>ค่าที่วัดได้</th></tr>{"".join(comp)}</table>' if comp else ''}
 <footer>{e(APP_TITLE)} {e(__version__)}</footer>
 </body></html>"""

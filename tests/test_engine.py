@@ -124,6 +124,19 @@ def test_audio_defects(arep):
     assert entry(arep, "legal_range")["status"] == "na"           # ไม่มีภาพ
 
 
+def test_meter_track(arep):
+    """ค่าทุก 100 ms สำหรับ Loudness meter ระหว่างเล่น: ตรงกับค่าสรุปของรายงาน"""
+    p = arep["audio"]["programs"][0]
+    m = p["meter"]
+    assert m["step"] == 0.1 and m["n"] >= 115                          # ไฟล์ทดสอบยาว ~12 s
+    assert all(len(m[k]) == m["n"] for k in ("m", "s", "i", "tp"))
+    assert len(m["peak"]) == p["channels"] and all(len(x) == m["n"] for x in m["peak"])
+    assert max(m["s"]) / 10 == pytest.approx(p["short_term_max"], abs=0.15)
+    assert m["i"][-1] / 10 == pytest.approx(p["integrated"], abs=0.15)  # Integrated สะสมถึงท้ายไฟล์ = ค่ารวม
+    assert max(x for ch in m["peak"] for x in ch) / 10 == pytest.approx(p["sample_peak"], abs=0.15)
+    assert max(m["m"][25:50]) == -700                                    # ช่วงเงียบ 2–5 s (Momentary ช้ากว่า 0.4 s)
+
+
 def test_clean_file_and_mono_pairing(media):
     r = run(media["clean"])
     progs = r["audio"]["programs"]

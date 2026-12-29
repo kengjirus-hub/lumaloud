@@ -4,7 +4,7 @@
 
     report = analyze(path, settings, progress=lambda f, stage: ..., cancel=threading.Event())
 
-ผลที่ได้ = ข้อมูลไฟล์ + ค่าที่วัดได้ (ภาพ / เสียง) + เหตุการณ์ที่พบ + ความเข้ากันได้กับระบบปลายทาง (compat)
+ผลที่ได้ = ข้อมูลไฟล์ + ค่าที่วัดได้ (ภาพ / เสียง) + จุดที่พบ + ความเข้ากันได้กับระบบปลายทาง (compat)
 ไม่มีการตัดสินผ่าน / ไม่ผ่าน
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ def analyze(path: str, settings: Dict[str, Any], progress: Callable[[float, str]
             if enabled("field_order"):
                 if cancel.is_set():
                     raise Cancelled()
-                progress(0.97, "ตรวจ Field order")
+                progress(0.97, "วิเคราะห์ Field order")
                 fo = vd.detect_field_order(path, v, duration)
                 f = vd.field_order_finding(v["scan"], fo)
                 if f:

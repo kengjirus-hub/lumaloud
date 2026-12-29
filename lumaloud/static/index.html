@@ -29,7 +29,7 @@
       </label>
       <div class="tally">
         <div><b id="stTotal">0</b><span>วิเคราะห์แล้ว</span></div>
-        <div><b id="stEvents">0</b><span>พบเหตุการณ์</span></div>
+        <div><b id="stEvents">0</b><span>มีจุดที่พบ</span></div>
         <div class="error"><b id="stError">0</b><span>ไม่สำเร็จ</span></div>
       </div>
     </div>
@@ -100,15 +100,15 @@
         <label class="search"><i class="ph ph-magnifying-glass"></i><input id="hq" placeholder="ค้นหาชื่อไฟล์ / path"></label>
         <div class="chips" id="hkind">
           <button data-v="" class="on">ทั้งหมด</button>
-          <button data-v="events">พบเหตุการณ์</button>
-          <button data-v="clean">ไม่พบเหตุการณ์</button>
+          <button data-v="events">มีจุดที่พบ</button>
+          <button data-v="clean">ไม่พบ</button>
           <button data-v="error">ไม่สำเร็จ</button>
         </div>
         <button class="btn sm ghost danger" id="btnHistDelete" hidden><i class="ph-bold ph-trash"></i>ลบที่เลือก</button>
       </div>
       <div class="table-wrap">
         <table class="table" id="historyTable">
-          <thead><tr><th class="ck"><input type="checkbox" id="hAll"></th><th>ไฟล์</th><th>ความยาว</th><th>เหตุการณ์</th><th>รองรับ</th><th>Profile</th><th>วิเคราะห์เมื่อ</th></tr></thead>
+          <thead><tr><th class="ck"><input type="checkbox" id="hAll"></th><th>ไฟล์</th><th>ความยาว</th><th>จุดที่พบ</th><th>รองรับ</th><th>Profile</th><th>วิเคราะห์เมื่อ</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>

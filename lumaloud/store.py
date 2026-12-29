@@ -6,6 +6,7 @@
   ├── folders.json       โฟลเดอร์ Auto check
   ├── jobs.json          คิว (งานที่ยังไม่เสร็จตอนปิดโปรแกรม จะตรวจต่อเมื่อเปิดใหม่)
   ├── reports/<id>.json  ผลวิเคราะห์เต็ม
+  ├── reports/<id>.meter.json  ค่า Loudness ทุก 100 ms สำหรับ meter ระหว่างเล่น Preview
   ├── reports/index.json สรุปของทุกผลวิเคราะห์ (สร้างใหม่จากไฟล์ได้เสมอ)
   ├── previews/          Preview ที่หน้าต่างแอปเล่นได้ (เก็บ 10 ไฟล์ล่าสุด)
   └── logs/lumaloud.log
@@ -26,7 +27,7 @@ from .engine import compat
 
 INDEX_KEYS = ("id", "path", "name", "size", "mtime", "checked_at", "duration", "profile", "profile_name",
               "events", "compat", "source", "elapsed", "error", "top")
-KINDS = ("events", "clean", "error")      # ตัวกรองประวัติ: พบเหตุการณ์ · ไม่พบเหตุการณ์ · วิเคราะห์ไม่สำเร็จ
+KINDS = ("events", "clean", "error")      # ตัวกรองประวัติ: มีจุดที่พบ · ไม่พบ · วิเคราะห์ไม่สำเร็จ
 
 
 def _kind(d: Dict[str, Any]) -> str:
@@ -97,7 +98,7 @@ class Store:
     def _rebuild(self) -> List[Dict[str, Any]]:
         out = []
         for f in self.reports_dir.glob("*.json"):
-            if f.name == "index.json":
+            if f.name == "index.json" or f.name.endswith(".meter.json"):
                 continue
             r = read_json(f)
             if isinstance(r, dict) and r.get("id"):
@@ -124,8 +125,19 @@ class Store:
             "source": r.get("source"), "elapsed": r.get("elapsed"), "error": r.get("error"), "top": top,
         }
 
+    def _meter_file(self, rid: str) -> Path:
+        return self.reports_dir / f"{rid}.meter.json"
+
     def save_report(self, r: Dict[str, Any], keep: int = 1000) -> Dict[str, Any]:
+        """ค่า Loudness meter (ทุก 100 ms) ถูกแยกออกจากรายงานไปเก็บที่ <id>.meter.json"""
+        meters = {}
+        for p in (r.get("audio") or {}).get("programs") or []:
+            m = p.pop("meter", None)
+            if m:
+                meters[str(p["id"])] = m
         with self.lock:
+            if meters:
+                write_json(self._meter_file(r["id"]), meters)
             write_json(self.reports_dir / f"{r['id']}.json", r)
             idx = self.index()
             s = self.summary(r)
@@ -133,6 +145,7 @@ class Store:
             drop = idx[:-keep] if len(idx) > keep else []
             for d in drop:
                 (self.reports_dir / f"{d['id']}.json").unlink(missing_ok=True)
+                self._meter_file(d["id"]).unlink(missing_ok=True)
             if drop:
                 idx[:] = idx[-keep:]
             write_json(self._index_file(), idx)
@@ -144,6 +157,13 @@ class Store:
         r = read_json(self.reports_dir / f"{rid}.json")
         return r if isinstance(r, dict) else None
 
+    def load_meter(self, rid: str) -> Optional[Dict[str, Any]]:
+        """{program id: {step, n, m, s, i, tp, peak: [[...] ต่อ channel]}} · รายงานรุ่นเก่า = None"""
+        if not valid_id(rid):
+            return None
+        m = read_json(self._meter_file(rid))
+        return m if isinstance(m, dict) else None
+
     def delete_reports(self, ids: List[str]) -> int:
         with self.lock:
             ids = {i for i in ids if valid_id(i)}
@@ -152,6 +172,7 @@ class Store:
             idx[:] = [d for d in idx if d["id"] not in ids]
             for i in ids:
                 (self.reports_dir / f"{i}.json").unlink(missing_ok=True)
+                self._meter_file(i).unlink(missing_ok=True)
             write_json(self._index_file(), idx)
             return n
 

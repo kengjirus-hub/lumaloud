@@ -139,12 +139,16 @@ def test_drop_files_and_folder(c, media, tmp_path):
     assert "ไม่ผ่าน" not in export.render(full, "html")[0]
     assert reps["stats"]["total"] == 3 and reps["stats"]["error"] == 0
     assert c("reports", kind="events")["total"] == reps["stats"]["events"]
+    assert all("meter" not in p for p in full["audio"]["programs"])     # meter เก็บแยกไฟล์
+    meter = c("meter", id=one["id"])
+    assert meter and meter["0"]["n"] > 0 and len(meter["0"]["peak"]) == full["audio"]["programs"][0]["channels"]
     vid = next(x for x in reps["reports"] if x["name"] == "c.mov")
     thumb = c("thumb", id=vid["id"], t=1.0)
     assert thumb.startswith("file://") and thumb.endswith(".jpg")
     jobs = c("poll", v=-1)["jobs"]
     assert all(j["status"] == "done" for j in jobs)
     assert c("reports_delete", ids=[one["id"]]) == 1
+    assert c("meter", id=one["id"]) is None
 
 
 def test_rejects_when_nothing_usable(c, tmp_path):

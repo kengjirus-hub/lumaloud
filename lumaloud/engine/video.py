@@ -6,7 +6,7 @@
   freezedetect : ภาพค้าง
   timestamp    : เฟรมหาย / เวลากระโดด / ย้อนกลับ
   idet (แยก)   : ตรวจ field order จริงเทียบกับที่ไฟล์ประกาศ (สุ่มช่วงกลางไฟล์ 300 เฟรม)
-ผลที่ได้: เหตุการณ์ที่พบ (findings) + ค่าที่วัดได้ (summary) + timeline สำหรับวาดกราฟ
+ผลที่ได้: จุดที่พบ (findings) + ค่าที่วัดได้ (summary) + timeline สำหรับวาดกราฟ
 """
 from __future__ import annotations
 

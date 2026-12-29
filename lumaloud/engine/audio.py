@@ -1,5 +1,5 @@
 """
-วิเคราะห์สัญญาณเสียง — ทุก "Program" (ชุดเสียงที่วัดร่วมกัน เช่น stereo 1 คู่) วัดพร้อมกันใน ffmpeg รอบเดียวกับภาพ
+วิเคราะห์สัญญาณเสียง — ทุก "Program" (แทร็กเสียงที่วัดร่วมกัน เช่น stereo 1 คู่) วัดพร้อมกันใน ffmpeg รอบเดียวกับภาพ
   ebur128 (ITU-R BS.1770-4 / EBU R128) : Momentary (400 ms) · Short-term (3 s) ทุก 100 ms · Integrated · LRA · True Peak
   astats ทุก 100 ms                     : Sample peak · RMS · DC offset ต่อ channel
   astats หลัง oversample 4 เท่า          : True Peak ต่อช่วง 100 ms (กราฟ)
@@ -132,12 +132,14 @@ def analyze_program(p: Dict[str, Any], workdir: str, st: Dict[str, Any], duratio
     tl: List[float] = []
     mm: List[float] = []
     ss: List[float] = []
+    ii: List[float] = []          # Integrated สะสมถึงเวลานั้น (สำหรับ Loudness meter ระหว่างเล่น)
     integrated, lra, tp_lin, lra_low, lra_high = NO_GATE, 0.0, 0.0, None, None
     for t, md in read_file(f("r128")):
         tl.append(t)
         mm.append(fnum(md.get("lavfi.r128.M"), FLOOR))
         ss.append(fnum(md.get("lavfi.r128.S"), FLOOR))
         integrated = fnum(md.get("lavfi.r128.I"), integrated)
+        ii.append(integrated)
         lra = fnum(md.get("lavfi.r128.LRA"), lra)
         lra_low = fnum(md.get("lavfi.r128.LRA.low"), lra_low or 0.0)
         lra_high = fnum(md.get("lavfi.r128.LRA.high"), lra_high or 0.0)
@@ -279,8 +281,29 @@ def analyze_program(p: Dict[str, Any], workdir: str, st: Dict[str, Any], duratio
                              "peak": round(max(peak[c]), 2) if peak[c] and max(peak[c]) > FLOOR + 1 else None,
                              "rms": _rms_avg(rms[c]), "dc_pct": round(dc_avg[c] * 100, 3)} for c in range(nch)],
         "timeline": _timeline(tl, mm, ss, tp_t, tp_w, duration),
+        "meter": meter_track(tl, mm, ss, ii, tp_t, tp_w, st_t, peak),
     }
     return out, stats
+
+
+def meter_track(tl, mm, ss, ii, tp_t, tp_w, st_t, peak) -> Dict[str, Any]:
+    """ค่าทุก 100 ms สำหรับ Loudness meter ระหว่างเล่น Preview (เก็บแยกไฟล์ ไม่อยู่ในรายงาน)
+    ค่าเป็นจำนวนเต็ม = dB × 10 · ต่ำกว่า -70 = -700"""
+    last = max(tl[-1] if tl else 0.0, st_t[-1] if st_t else 0.0, tp_t[-1] if tp_t else 0.0)
+    n = int(last / STEP) + 1 if (tl or st_t) else 0
+    lo = -700
+
+    def series(ts, vs, keep_last=False):
+        arr = [lo] * n
+        for t, v in zip(ts, vs):
+            k = int(t / STEP + 1e-6)
+            if 0 <= k < n:
+                x = int(round(max(-70.0, v) * 10))
+                arr[k] = x if keep_last else max(arr[k], x)
+        return arr
+
+    return {"step": STEP, "n": n, "m": series(tl, mm), "s": series(tl, ss), "i": series(tl, ii, True),
+            "tp": series(tp_t, tp_w), "peak": [series(st_t, p) for p in peak]}
 
 
 def _rms_avg(vals: List[float]) -> Optional[float]:
